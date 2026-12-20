@@ -198,6 +198,7 @@ const ACT = {
   nfilm: v => { const id = v === 'ver' ? 'wfilm' : 'nfilm', x = (S.draft[id] || '').trim(); if (x) { addFilm(x, v); wipe(id); } },
   film: v => { const [id, st] = v.split('|'), f = S.films[id]; sheet(`<h2>${esc(f.t)}</h2><label>Título<input id="f-t" value="${esc(f.t)}"></label>${st || f.st === 'vista' ? `<div class="g2"><label>Nota de 0 a 10<input id="f-r" inputmode="decimal" value="${f.r ?? ''}"></label><label>Día<input id="f-d" type="date" value="${f.d || today()}"></label></div><label>Comentario<input id="f-n" value="${esc(f.note || '')}"></label>` : ''}${foot('sfilm', v, 'xfilm')}`); },
   sfilm: v => { const [id, st] = v.split('|'), o = {t: val('f-t') || S.films[id].t}; if (document.getElementById('f-d')) Object.assign(o, {st: 'vista', r: dec(val('f-r')), d: val('f-d') || today(), note: val('f-n')}); save('films/' + id, o); closeSheet(); refresh(true); }, xfilm: v => { drop('films/' + v.split('|')[0]); closeSheet(); refresh(true); },
+  allf: () => { S.allf = true; refresh(true); },
   pickfilm: () => { const p = films('ver').filter(f => f.id !== S.pick); S.pick = p[Math.floor(Math.random() * p.length)].id; refresh(true); },
   badd: v => { const [p, b] = v.split('|'), id = `b-${p}-${b}`, x = (S.draft[id] || '').trim(); if (!x) return; save(`bd/${p}-${b}`, {items: [...(bd(p, b).items || []), {id: uid(), t: x}]}); wipe(id); },
   btick: v => { const [p, b, i] = v.split('|'), B = blocksOf(p).find(x => x.id === b), D_ = bd(p, b); if (B.k === 'diaria') save(`bd/${p}-${b}`, {on: {[today()]: {[i]: !D_.on?.[today()]?.[i]}}}); else save(`bd/${p}-${b}`, {items: D_.items.map(x => x.id === i ? {...x, ok: !x.ok} : x)}); refresh(true); },
@@ -228,7 +229,31 @@ document.addEventListener('click', e => { const b = e.target.closest('[data-a]')
 document.addEventListener('dblclick', e => { const t = e.target.closest('[data-t]'); if (t && !e.target.closest('input,.ck,.pm')) go(t.dataset.t); });
 let dg = null; document.addEventListener('dragstart', e => { dg = e.target.dataset?.drag || null; }); document.addEventListener('dragover', e => { if (dg && e.target.closest('[data-drop]')) e.preventDefault(); });
 document.addEventListener('drop', e => { const z = e.target.closest('[data-drop]'); if (!dg || !z) return; e.preventDefault(); const [d, h] = z.dataset.drop.split('|'), t = S.tasks[dg]; if (t) { if (t.rep) toast('Esta se repite: cámbiala abriéndola.'); else { save('tasks/' + dg, {date: d, time: h || null}); refresh(true); } } dg = null; });
-let lt; const CH = {avh: e => e.value && save('meta/aviso', {h: e.value, on: true, tz: Intl.DateTimeFormat().resolvedOptions().timeZone}), src: e => save('meta/fuentes', {[e.dataset.v]: gid(e.value)}), pages: e => save('meta/settings', {read: Math.max(1, dec(e.value) || 20)}), bnote: e => bsave(e, {note: e.value}), bset: e => bsave(e, {n: dec(e.value) || 0}), bdate: e => bsave(e, {date: e.value}), sleep: e => save('days/' + today(), {sleep: {[e.dataset.v]: e.value}}), line: e => save('days/' + today(), {line: e.value}), review: e => { const [m, k] = e.dataset.v.split('|'); save('reviews/' + m, {[k]: e.value}); }};
+/* ---------- Diario de Letterboxd: ZIP o CSV, leído en el dispositivo ---------- */
+function csvRows(s) { const o = []; let r = [], c = '', q = false; for (let i = 0; i < s.length; i++) { const x = s[i]; if (q) { if (x !== '"') c += x; else if (s[i + 1] === '"') { c += x; i++; } else q = false; } else if (x === '"') q = true; else if (x === ',') { r.push(c); c = ''; } else if (x === '\n' || x === '\r') { if (x === '\r' && s[i + 1] === '\n') i++; r.push(c); o.push(r); r = []; c = ''; } else c += x; } if (c || r.length) { r.push(c); o.push(r); } return o; }
+async function diaryCsv(file) {
+  if (file.size > 3e7) throw new Error('formato'); const b = new Uint8Array(await file.arrayBuffer()), d = new DataView(b.buffer), T = new TextDecoder();
+  if (b.length < 22 || d.getUint32(0, true) !== 0x04034b50) return T.decode(b);
+  let e = b.length - 22; while (e >= 0 && d.getUint32(e, true) !== 0x06054b50) e--; if (e < 0) throw new Error('formato');
+  for (let i = 0, n = d.getUint16(e + 10, true), o = d.getUint32(e + 16, true); i < n && d.getUint32(o, true) === 0x02014b50; i++) {
+    const m = d.getUint16(o + 10, true), z = d.getUint32(o + 20, true), l = d.getUint16(o + 28, true), h = d.getUint32(o + 42, true), name = T.decode(b.subarray(o + 46, o + 46 + l)); o += 46 + l + d.getUint16(o + 30, true) + d.getUint16(o + 32, true);
+    if (!/(^|\/)diary\.csv$/.test(name) || /(^|\/)(deleted|orphaned|__MACOSX)\//.test(name)) continue;
+    const s = h + 30 + d.getUint16(h + 26, true) + d.getUint16(h + 28, true), x = b.subarray(s, s + z);
+    if (m === 0) return T.decode(x); if (m !== 8) break; return new Response(new Blob([x]).stream().pipeThrough(new DecompressionStream('deflate-raw'))).text();
+  }
+  throw new Error('diario');
+}
+function readDiary(t) {
+  const R = csvRows(t.replace(/^\uFEFF/, '')), H = (R[0] || []).map(x => x.trim()), c = n => H.indexOf(n), [n, w, y, r, rw] = ['Name', 'Watched Date', 'Year', 'Rating', 'Rewatch'].map(c); if (n < 0 || w < 0) throw new Error('diario');
+  return R.slice(1).filter(x => x[n] && /^\d{4}-\d\d-\d\d$/.test(x[w] || '')).map(x => { const o = {t: x[n].slice(0, 140), d: x[w]}, k = parseFloat(x[r]); if (+x[y]) o.y = +x[y]; if (k > 0) o.r = k * 2; if (x[rw] === 'Yes') o.rw = true; return o; }).sort((a, b) => b.d.localeCompare(a.d)).slice(0, 5000);
+}
+async function lbFile(el) {
+  const file = el.files?.[0]; if (!file) return; S.busy.lbimp = true; refresh(true);
+  try { const f = readDiary(await diaryCsv(file)); if (!f.length) throw new Error('diario'); save('meta/lbhist', {f, at: Date.now()}); toast(`${f.length} películas cargadas`); }
+  catch (e) { toast(e.message === 'diario' ? 'Ahí no está tu diario. Elige el ZIP entero o el archivo diary.csv.' : 'No puedo leer ese archivo. Elige el ZIP de Letterboxd.'); }
+  S.busy.lbimp = false; refresh(true);
+}
+let lt; const CH = {lbfile: lbFile, avh: e => e.value && save('meta/aviso', {h: e.value, on: true, tz: Intl.DateTimeFormat().resolvedOptions().timeZone}), src: e => save('meta/fuentes', {[e.dataset.v]: gid(e.value)}), pages: e => save('meta/settings', {read: Math.max(1, dec(e.value) || 20)}), bnote: e => bsave(e, {note: e.value}), bset: e => bsave(e, {n: dec(e.value) || 0}), bdate: e => bsave(e, {date: e.value}), sleep: e => save('days/' + today(), {sleep: {[e.dataset.v]: e.value}}), line: e => save('days/' + today(), {line: e.value}), review: e => { const [m, k] = e.dataset.v.split('|'); save('reviews/' + m, {[k]: e.value}); }};
 document.addEventListener('input', e => { const x = e.target; if (x.matches('[data-k]')) S.draft[x.id] = x.value; if (x.matches('[data-live]')) { clearTimeout(lt); lt = setTimeout(() => { const p = x.selectionStart; refresh(true); $('#' + x.id)?.setSelectionRange(p, p); }, 180); } if (x.matches('textarea[data-c]')) { clearTimeout(lt); lt = setTimeout(() => CH[x.dataset.c](x), 600); } });
 document.addEventListener('change', e => { const x = e.target; if (x.dataset.c) { CH[x.dataset.c](x); dirty = true; } });
 document.addEventListener('focusout', () => setTimeout(() => { if (dirty && !typing()) refresh(); }, 120));
