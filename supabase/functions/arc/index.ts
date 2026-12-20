@@ -4,6 +4,8 @@ import { createClient } from 'npm:@supabase/supabase-js@2.45.4';
 import ICAL from 'npm:ical.js@2.1.0';
 import { add, b64u, feed, icsHost, local, newKeys, pushHost, readIcs, seal, tomorrow, vapid } from './lib.js';
 
+import { GARMIN, INTERVALS, KEYS, garminActs, garminUrls, jwt, keepDays, keepList, readGarmin, readGarminActs, readIntervals, readIntervalsActs, readLetterboxd } from './conectores.js';
+
 const SITE = 'https://jaumesalom10.github.io', APP = SITE + '/arc/';
 const db = createClient(Deno.env.get('SUPABASE_URL')!, Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!, {auth: {persistSession: false}});
 const cors = {'Access-Control-Allow-Origin': SITE, 'Access-Control-Allow-Headers': 'authorization, apikey, content-type', 'Access-Control-Allow-Methods': 'POST, OPTIONS', Vary: 'Origin'};
@@ -53,6 +55,49 @@ async function plan(user: string, tz: string, refresh: boolean) {
   const d = await rows(user, ['tasks', 'goals', 'meta']); if (refresh && d.meta.fuentes?.ics?.length) { const c = await readCalendars(user, d.meta.fuentes, tz); if (c && 'ev' in c) d.meta.gcal = c; }
   return tomorrow({tasks: d.tasks, goals: d.goals, plan: d.meta.plan, gcal: d.meta.gcal}, local(new Date(), tz)[0]);
 }
+/* ---------- Conectores: la clave vive en arc_private y nunca vuelve a la app ---------- */
+class Bad extends Error {}
+const cid = (c: string, user: string) => `con:${c}:${user}`;
+async function ask(url: string, headers: Record<string, string>, post = false) {
+  const r = await fetch(url, {method: post ? 'POST' : 'GET', headers, redirect: 'error', signal: AbortSignal.timeout(25000)}), t = await r.text();
+  if (r.status === 401 || r.status === 403) throw new Bad('clave'); if (!r.ok) throw new Error('estado ' + r.status); return t;
+}
+async function garmin(v: Any, user: string, old: Any, today: string) {
+  if (!v.tok || v.exp < Date.now() + 6e5) { const j = jwt(await ask(GARMIN + '/personalapitoken-service/personal-api/personal-api-key/token', {Authorization: 'ApiKey ' + v.key, Accept: '*/*'}, true)); if (!j) throw new Error('token'); Object.assign(v, j, {exp: j.exp || Date.now() + 72e6}); await db.from('arc_private').upsert({id: cid('garmin', user), v}); }
+  const get = async (p: string) => { try { return JSON.parse(await ask(GARMIN + p, {Authorization: 'Bearer ' + v.tok, Accept: 'application/json'}) || 'null'); } catch (e) { if (e instanceof Bad) { v.tok = null; throw e; } console.warn('garmin', p.split('?')[0].slice(0, 60), e instanceof Error ? e.message : ''); return null; } };
+  let days: Any = {}, any = false; const first = !old?.days, win = first ? [[-89, -60], [-59, -30], [-29, 0]] : [[-6, 0]];
+  for (const [a, b] of win) { const u = garminUrls(add(today, a), add(today, b)), [sum, sleep, hrv] = await Promise.all([get(u.sum), get(u.sleep), get(u.hrv)]); any = any || !!(sum || sleep || hrv); days = {...days, ...readGarmin({sum, sleep, hrv})}; }
+  const raw = await get(garminActs(add(today, first ? -180 : -21), today, 0)); if (!any && !raw) throw new Error('sin datos');
+  return {days: keepDays(old?.days, days, today), acts: keepList(old?.acts, readGarminActs(raw), 500, 't')};
+}
+async function intervals(v: Any, _u: string, old: Any, today: string) {
+  const h = {Authorization: 'Basic ' + btoa('API_KEY:' + v.key), Accept: 'application/json'}, from = add(today, old?.days ? -21 : -180), q = `?oldest=${from}&newest=${today}`;
+  const [w, a] = await Promise.all([ask(INTERVALS + '/wellness' + q, h), ask(INTERVALS + '/activities' + q, h)]);
+  return {days: keepDays(old?.days, readIntervals(JSON.parse(w)), today), acts: keepList(old?.acts, readIntervalsActs(JSON.parse(a)), 500, 't')};
+}
+async function letterboxd(v: Any, _u: string, old: Any) {
+  const r = await fetch(`https://letterboxd.com/${v.key}/rss/`, {headers: {Accept: 'application/rss+xml, text/xml', 'User-Agent': 'Arc/1.0 (personal RSS reader)'}, signal: AbortSignal.timeout(20000)}), t = await r.text();
+  if (r.status === 404) throw new Bad('usuario'); if (!r.ok || !t.includes('<rss')) throw new Error('estado ' + r.status); return {user: v.key, f: keepList(old?.user === v.key ? old?.f : [], readLetterboxd(t), 1500, 'd')};
+}
+const CON: Any = {garmin, intervals, letterboxd};
+async function syncOne(user: string, c: string, v: Any, tz: string) {
+  const old = (await db.from('arc_items').select('body').eq('user_id', user).eq('kind', 'a3:meta').eq('id', c).maybeSingle()).data?.body as Any, [today] = local(new Date(), tz);
+  const body = {...await CON[c](v, user, old, today), at: Date.now(), err: null}; await put(user, 'meta', c, body); return {dias: Object.keys(body.days || {}).length, entrenos: body.acts?.length || 0, pelis: body.f?.length || 0};
+}
+async function syncAll(user: string, tz: string, every: number) {
+  const {data} = await db.from('arc_private').select('id,v').in('id', Object.keys(CON).map(c => cid(c, user))), out: Any = {};
+  for (const r of (data || []) as Any[]) {
+    const c = r.id.split(':')[1]; if (Date.now() - (r.v.last || 0) < every) continue;
+    r.v.last = Date.now(); await db.from('arc_private').upsert({id: r.id, v: r.v});
+    try { out[c] = await syncOne(user, c, r.v, tz); }
+    catch (e) { out[c] = {error: e instanceof Bad ? e.message : 'servicio'}; console.warn(c, e instanceof Error ? e.message : ''); const m = (await db.from('arc_items').select('body').eq('user_id', user).eq('kind', 'a3:meta').eq('id', c).maybeSingle()).data?.body as Any; if (m) await put(user, 'meta', c, {...m, err: out[c].error}); }
+  }
+  return out;
+}
+async function background() {
+  const {data} = await db.from('arc_private').select('id').like('id', 'con:%'); const users = [...new Set((data || []).map((r: Any) => r.id.split(':')[2]))] as string[];
+  for (const u of users) { const a = (await db.from('arc_items').select('body').eq('user_id', u).eq('kind', 'a3:meta').eq('id', 'aviso').maybeSingle()).data?.body as Any; await syncAll(u, zone(a?.tz), 108e5); }
+}
 const zone = (z: unknown) => { try { new Intl.DateTimeFormat('es', {timeZone: String(z)}); return z ? String(z) : 'Europe/Madrid'; } catch { return 'Europe/Madrid'; } };
 
 async function nightly() {
@@ -79,12 +124,18 @@ Deno.serve(async req => {
     }
     if (req.method !== 'POST') return json({error: 'método'}, 405);
     const cron = req.headers.get('x-arc-cron');
-    if (cron) { const s = (await priv('cron'))?.s; if (!s || s.length !== cron.length || s !== cron) return json({error: 'no'}, 401); return json({sent: await nightly()}); }
+    if (cron) { const s = (await priv('cron'))?.s; if (!s || s.length !== cron.length || s !== cron) return json({error: 'no'}, 401); const sent = await nightly(); await background().catch(e => console.error(e?.message)); return json({sent}); }
     const {data: {user}} = await db.auth.getUser((req.headers.get('authorization') || '').replace(/^Bearer /, '')); if (!user) return json({error: 'sesión'}, 401);
     const q = await req.json().catch(() => ({})) as Any, d = await rows(user.id, ['meta']), tz = zone(q.tz || d.meta.aviso?.tz);
     if (q.a === 'clave') return json({pub: (await keys()).pub});
     if (q.a === 'prueba') return json(await push(user.id, await plan(user.id, tz, false)));
     if (q.a === 'calendario') { const c = await readCalendars(user.id, d.meta.fuentes, tz); return !c ? json({error: 'enlace'}, 400) : 'error' in c ? json({error: 'lectura'}, 502) : json({n: c.ev.length, bad: c.bad}); }
+    if (q.a === 'conectar') {
+      const key = Object.hasOwn(KEYS, q.c) ? (KEYS as Any)[q.c](String(q.k || '').trim()) : null; if (!key) return json({error: 'formato'}, 400);
+      const v = {key, last: Date.now()}; try { const n = await syncOne(user.id, q.c, v, tz); await db.from('arc_private').upsert({id: cid(q.c, user.id), v}); return json(n); } catch (e) { await db.from('arc_private').delete().eq('id', cid(q.c, user.id)); console.warn(q.c, e instanceof Error ? e.message : ''); return json({error: e instanceof Bad ? e.message : 'servicio'}, 502); }
+    }
+    if (q.a === 'desconectar' && Object.hasOwn(KEYS, q.c)) { await db.from('arc_private').delete().eq('id', cid(q.c, user.id)); await db.from('arc_items').delete().eq('user_id', user.id).eq('kind', 'a3:meta').eq('id', q.c); return json({ok: true}); }
+    if (q.a === 'sincronizar') return json(await syncAll(user.id, tz, q.ya ? 6e4 : 18e5));
     if (q.a === 'salida') { const t = d.meta.salida?.t && !q.nuevo ? d.meta.salida.t : b64u(crypto.getRandomValues(new Uint8Array(32))); if (t !== d.meta.salida?.t) await put(user.id, 'meta', 'salida', {t}); return json({t}); }
     return json({error: 'acción'}, 400);
   } catch (e) { console.error(e instanceof Error ? e.message : 'error'); return json({error: 'servidor'}, 500); }

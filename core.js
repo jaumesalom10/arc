@@ -70,7 +70,7 @@ async function boot() {
       S[c] = o;
       if (!snap.metadata?.fromCache) { ready.add(c); for (const p in Q) if (p.startsWith(c + '/')) flush(p); }
       seen.add(c); if (ready.size === COLS.length) { clearTimeout(slow); if (window.ARC_WEB) ingest(); }
-      if (seen.size === COLS.length) { if (mode !== 'db') { mode = 'db'; banner(''); use('mcp').then(m => { MCP = m; if (set().strava) syncStrava(); if (set().sheets) syncCartera(); if (set().gcal) syncCal(); refresh(); }); } }
+      if (seen.size === COLS.length) { if (mode !== 'db') { mode = 'db'; banner(''); if (window.ARC_WEB) setTimeout(opened, 1200); use('mcp').then(m => { MCP = m; if (set().strava) syncStrava(); if (set().sheets) syncCartera(); if (set().gcal) syncCal(); refresh(); }); } }
       refresh();
     }, () => { clearTimeout(slow); banner('Se ha perdido la conexión con tus datos. Cierra Arc y vuelve a abrirlo.'); }));
   }
@@ -80,7 +80,7 @@ addEventListener('online', flushAll); document.addEventListener('visibilitychang
 // En la web, Claude deja los datos en bruto de Strava y de la hoja; aquí se convierten una sola vez.
 function ingest() {
   const r = S.meta.raw_strava, c = S.meta.raw_cartera;
-  try { if (r?.at > (S.meta.strava?.at || 0)) { const n = r.activities.map(a => ({id: a.id, t: a.start_local, k: a.sport_type, n: a.name, d: Math.round((a.distance ?? a.summary?.distance ?? 0) * 100) / 100, s: a.moving_time ?? a.summary?.moving_time ?? 0, e: a.relative_effort ?? a.summary?.relative_effort ?? 0})), ids = new Set(n.map(a => a.id)); save('meta/strava', {acts: [...n, ...acts().filter(a => !ids.has(a.id))].sort((a, b) => b.t.localeCompare(a.t)), at: r.at}); } } catch (e) { console.warn(e); }
+  try { if (r?.at > (S.meta.strava?.at || 0)) { const n = r.activities.map(a => ({id: a.id, t: a.start_local, k: a.sport_type, n: a.name, d: Math.round((a.distance ?? a.summary?.distance ?? 0) * 100) / 100, s: a.moving_time ?? a.summary?.moving_time ?? 0, e: a.relative_effort ?? a.summary?.relative_effort ?? 0})), ids = new Set(n.map(a => a.id)); save('meta/strava', {acts: [...n, ...stravaActs().filter(a => !ids.has(a.id))].sort((a, b) => b.t.localeCompare(a.t)), at: r.at}); } } catch (e) { console.warn(e); }
   try { if (c?.at > (S.meta.cartera?.at || 0)) { const k = readCartera(c.v, c.dv, c.rs), tot = Math.round(((k.V || k.pos.reduce((a, p) => a + p.val, 0)) + k.cash) * 100) / 100; if (k.pos.length) { save('meta/cartera', {...k, at: c.at}); save('meta/valor', {d: {[iso(new Date(c.at))]: tot}}); } } } catch (e) { console.warn(e); }
 }
 const set = () => ({...(S.meta.settings || {})});
@@ -128,7 +128,18 @@ const tasksOn = d => Object.entries(S.tasks).map(([id, t]) => ({id, ...t}))
   .sort((a, b) => a.ok - b.ok || !!b.top - !!a.top || (a.time || '99').localeCompare(b.time || '99') || (a.at || 0) - (b.at || 0));
 const inbox = () => Object.entries(S.tasks).map(([id, t]) => ({id, ...t, ok: false})).filter(t => !t.rep && !t.date && !t.done).sort((a, b) => !!b.top - !!a.top || (a.at || 0) - (b.at || 0));
 const habits = () => Object.entries(S.habits).map(([id, h]) => ({id, ...h})).sort((a, b) => (a.at || 0) - (b.at || 0));
-const acts = () => S.meta.strava?.acts || [];
+const stravaActs = () => S.meta.strava?.acts || [];
+// Garmin manda en lo físico y Zepp (por Intervals) en el descanso. Si el mismo entreno está en dos sitios, se junta por la hora de inicio.
+let AC = {s: 0};
+const acts = () => {
+  const s = S.meta.strava, g = S.meta.garmin?.acts ? S.meta.garmin : S.meta.intervals; if (AC.s === s && AC.g === g) return AC.l;
+  const l = stravaActs().map(x => ({...x})), T = x => D(x.t.slice(0, 10)).getTime() + mins(x.t.slice(11, 16)) * 6e4, nw = []; let re = 0, lo = 0, n = 0;
+  for (const x of g?.acts || []) { const m = l.find(y => !y.g && Math.abs(T(y) - T(x)) <= 12 * 6e4); if (m) { if (m.e && x.l) { re += m.e; lo += x.l; n++; } Object.assign(m, {...x, ...m, d: m.d || x.d, g: 1}); } else nw.push(x); }
+  const q = n >= 5 ? re / lo : .45; AC = {s, g, l: [...l, ...nw.map(x => ({...x, g: 1, e: Math.round((x.l || 0) * q)}))].sort((a, b) => b.t.localeCompare(a.t))}; return AC.l;
+};
+const move = d => S.meta.garmin?.days?.[d] || {}, zd = d => S.meta.intervals?.days?.[d] || {};
+const from = k => [0,1,2,3,4,5,6,7,8,9,10,11,12,13].filter(i => zd(add(today(), -i))[k] != null).length >= 3 || !S.meta.garmin ? zd : move;
+const rest = d => ({h: zd(d).h ?? move(d).h, n: zd(d).h ? zd(d).n : move(d).n, src: zd(d).h ? 'Zepp' : move(d).h ? 'Garmin' : '', vfc: from('vfc')(d).vfc, fc: from('fc')(d).fc, bb: move(d).bb, prof: zd(d).h ? null : move(d).prof, rem: zd(d).h ? null : move(d).rem});
 const actsOn = d => acts().filter(a => a.t.slice(0, 10) === d);
 const marked = (h, d) => h.auto && actsOn(d).length ? true : !!day(d).h?.[h.id];
 const inWeek = (h, m) => [0,1,2,3,4,5,6].filter(i => marked(h, add(m, i))).length;
@@ -140,7 +151,7 @@ function streak(h) {
 }
 const goals = () => Object.entries(S.goals).map(([id, g]) => ({id, ...g, steps: g.steps || []})).sort((a, b) => (a.due || '9').localeCompare(b.due || '9'));
 const north = () => goals().find(g => !g.done && g.due && g.due >= today());
-const slept = d => { const s = day(d).sleep; if (!s?.bed || !s?.up) return null; let m = mins(s.up) - mins(s.bed); if (m <= 0) m += 1440; return m / 60; };
+const slept = d => { const s = day(d).sleep; if (!s?.bed || !s?.up) return rest(d).h ?? null; let m = mins(s.up) - mins(s.bed); if (m <= 0) m += 1440; return m / 60; };
 const hm = h => `${Math.floor(h + 1 / 120)} h ${pad(Math.round(h * 60) % 60)}`;
 const isRun = k => /Run/.test(k), isGym = k => /Weight|HighInt|Workout|Crossfit/.test(k);
 const kmWeek = m => acts().filter(a => isRun(a.k) && a.t.slice(0, 10) >= m && a.t.slice(0, 10) <= add(m, 6)).reduce((s, a) => s + a.d, 0);
@@ -186,7 +197,7 @@ async function syncStrava(ask) {
   if (stravaState === 'load') return;
   stravaState = 'load'; refresh();
   try {
-    const old = acts(), from = add(mon(today()), -7 * 16); let got = [], after, more = true, pages = 0;
+    const old = stravaActs(), from = add(mon(today()), -7 * 16); let got = [], after, more = true, pages = 0;
     while (more && pages++ < 4) {
       const r = await MCP.callTool('Strava', 'list_activities', {first: 100, range_start: from + 'T00:00:00', use_preferred_units: true, ...(after ? {after} : {})}, ask ? {cache: {refresh: true}} : undefined);
       const p = load(r, 'activities');

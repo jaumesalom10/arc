@@ -5,7 +5,7 @@ Planificador personal: un General en mosaico y una página para cada parte del d
 - **Web:** GitHub Pages, archivos estáticos. Se instala como app y abre sin conexión.
 - **Datos:** Supabase, tabla `arc_items`, filas con `kind` `a3:*`. Las filas de la versión anterior siguen en la tabla y no se usan.
 - **Lectura:** lee y escribe en el proyecto de Reading Arc con la cuenta de la persona.
-- **Avisos y calendario:** función `arc` de Supabase. Envía el plan de mañana como notificación, lee calendarios `.ics` y publica el calendario de Arc en un enlace privado.
+- **Avisos, calendario y conectores:** función `arc` de Supabase. Envía el plan de mañana como notificación, lee calendarios `.ics`, publica el calendario de Arc en un enlace privado y lee Garmin (clave personal), Zepp (por Intervals.icu) y Letterboxd (RSS). Las claves se guardan en `arc_private` y no vuelven a la web.
 
 | Archivo | Qué es |
 |---|---|
