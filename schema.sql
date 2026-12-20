@@ -21,3 +21,11 @@ do $$
 begin
   begin alter publication supabase_realtime add table public.arc_items; exception when duplicate_object then null; end;
 end $$;
+
+-- Avisos: claves y estado del servidor. Sin reglas de acceso a propósito: solo entra la función con su clave de servicio.
+create extension if not exists pg_cron;
+create extension if not exists pg_net;
+create table if not exists public.arc_private (id text primary key, v jsonb not null);
+alter table public.arc_private enable row level security;
+revoke all on public.arc_private from anon, authenticated;
+-- El reloj llama cada 5 minutos a /functions/v1/arc con la cabecera x-arc-cron y el secreto guardado en arc_private (id 'cron').

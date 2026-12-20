@@ -1,12 +1,13 @@
 {
-  "name": "Arc · Jaume",
+  "id": "/arc/",
+  "name": "Arc",
   "short_name": "Arc",
-  "description": "Objetivos grandes, hábitos y semanas ganadas. Conectado al Cuaderno Barcelona 2027.",
+  "description": "Tu día, tu semana y todo lo demás en un sitio.",
   "start_url": "./",
   "scope": "./",
   "display": "standalone",
-  "background_color": "#070807",
-  "theme_color": "#070807",
+  "background_color": "#0b0c0d",
+  "theme_color": "#0b0c0d",
   "lang": "es",
   "icons": [
     {"src": "icons/icon-192.png", "sizes": "192x192", "type": "image/png"},
