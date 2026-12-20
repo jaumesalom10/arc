@@ -40,10 +40,13 @@ export function readLetterboxd(xml) {
   for (const [, it] of String(xml).matchAll(/<item>([\s\S]*?)<\/item>/g)) {
     const g = t => { const m = it.match(new RegExp(`<${t}[^>]*>([\\s\\S]*?)</${t}>`)); return m ? ent(m[1]) : null; }, t = g('letterboxd:filmTitle'), d = g('letterboxd:watchedDate'); if (!t || !/^\d{4}-\d\d-\d\d$/.test(d || '')) continue;
     const r = parseFloat(g('letterboxd:memberRating')), img = (g('description') || '').match(/src="(https:\/\/a\.ltrbxd\.com\/[^"]+)"/), u = g('link');
-    out.push(clean({id: (g('guid') || t + d).replace(/[^\w-]/g, '').slice(-40), t: t.slice(0, 140), y: +g('letterboxd:filmYear') || null, d, r: isFinite(r) ? r * 2 : null, rw: g('letterboxd:rewatch') === 'Yes' || null, p: img?.[1], u: /^https:\/\/letterboxd\.com\//.test(u || '') ? u : null}));
+    out.push(clean({id: (g('guid') || t + d).replace(/[^\w-]/g, '').slice(-40), t: t.slice(0, 140), y: +g('letterboxd:filmYear') || null, d, r: isFinite(r) ? r * 2 : null, rw: g('letterboxd:rewatch') === 'Yes' || null, p: img?.[1], u: /^https:\/\/letterboxd\.com\//.test(u || '') ? u : null, m: +g('tmdb:movieId') || null}));
   }
   return out;
 }
+// Letterboxd no da el director: se busca en Wikidata por el código de TMDB de cada película.
+export const dirQuery = ids => `SELECT ?id ?dLabel WHERE { VALUES ?id { ${ids.map(i => `"${+i}"`).join(' ')} } ?f wdt:P4947 ?id; wdt:P57 ?d. SERVICE wikibase:label { bd:serviceParam wikibase:language "es,en,mul,ca,fr,de,it". } }`;
+export function readDirs(j) { const o = {}; for (const b of j?.results?.bindings || []) { const n = b.dLabel?.value, i = b.id?.value; if (i && n && !/^Q\d+$/.test(n)) { o[i] = o[i] || []; if (!o[i].includes(n) && o[i].length < 3) o[i].push(n.slice(0, 60)); } } return Object.fromEntries(Object.entries(o).map(([k, v]) => [k, v.join(' y ').replace(/ y (?=.* y )/g, ', ')])); }
 // Se conserva lo ya guardado: los servicios solo devuelven lo más reciente.
 export const keepDays = (a, b, today) => Object.fromEntries(Object.entries({...a, ...b}).filter(([d]) => d >= add(today, -400)).sort());
 export const keepList = (a, b, n, k) => [...b, ...(a || []).filter(x => !b.some(y => y.id === x.id))].sort((x, y) => String(y[k]).localeCompare(String(x[k]))).slice(0, n);

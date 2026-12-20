@@ -4,7 +4,7 @@ import { createClient } from 'npm:@supabase/supabase-js@2.45.4';
 import ICAL from 'npm:ical.js@2.1.0';
 import { add, b64u, feed, icsHost, local, newKeys, pushHost, readIcs, seal, tomorrow, vapid } from './lib.js';
 
-import { csv, readCartera, sheetTabs, GARMIN, INTERVALS, KEYS, garminActs, garminUrls, jwt, keepDays, keepList, readGarmin, readGarminActs, readIntervals, readIntervalsActs, readLetterboxd } from './conectores.js';
+import { csv, dirQuery, readDirs, readCartera, sheetTabs, GARMIN, INTERVALS, KEYS, garminActs, garminUrls, jwt, keepDays, keepList, readGarmin, readGarminActs, readIntervals, readIntervalsActs, readLetterboxd } from './conectores.js';
 
 const SITE = 'https://jaumesalom10.github.io', APP = SITE + '/arc/';
 const db = createClient(Deno.env.get('SUPABASE_URL')!, Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!, {auth: {persistSession: false}});
@@ -77,7 +77,10 @@ async function intervals(v: Any, _u: string, old: Any, today: string) {
 }
 async function letterboxd(v: Any, _u: string, old: Any) {
   const r = await fetch(`https://letterboxd.com/${v.key}/rss/`, {headers: {Accept: 'application/rss+xml, text/xml', 'User-Agent': 'Arc/1.0 (personal RSS reader)'}, signal: AbortSignal.timeout(20000)}), t = await r.text();
-  if (r.status === 404) throw new Bad('usuario'); if (!r.ok || !t.includes('<rss')) throw new Error('estado ' + r.status); return {user: v.key, f: keepList(old?.user === v.key ? old?.f : [], readLetterboxd(t), 1500, 'd')};
+  if (r.status === 404) throw new Bad('usuario'); if (!r.ok || !t.includes('<rss')) throw new Error('estado ' + r.status); const prev = (old?.user === v.key ? old?.f : []) || [], now = readLetterboxd(t) as Any[];
+  for (const f of now) f.dir = prev.find((x: Any) => x.id === f.id)?.dir; const miss = [...new Set(now.filter(f => f.m && !f.dir).map(f => f.m))];
+  if (miss.length) try { const w = await fetch('https://query.wikidata.org/sparql?format=json&query=' + encodeURIComponent(dirQuery(miss)), {headers: {Accept: 'application/sparql-results+json', 'User-Agent': 'Arc/1.0 (https://github.com/jaumesalom10/arc; personal film diary)'}, signal: AbortSignal.timeout(15000)}); if (!w.ok) throw new Error('estado ' + w.status); const d = readDirs(await w.json()) as Any; for (const f of now) f.dir = f.dir || d[f.m]; } catch (e) { console.warn('wikidata', e instanceof Error ? e.message : ''); }
+  return {user: v.key, f: keepList(prev, now, 1500, 'd')};
 }
 // La hoja tiene que estar compartida con enlace de lector; si pide iniciar sesión, es privada.
 async function page(url: string) {

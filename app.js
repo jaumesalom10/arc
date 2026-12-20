@@ -198,7 +198,7 @@ const ACT = {
   nfilm: v => { const id = v === 'ver' ? 'wfilm' : 'nfilm', x = (S.draft[id] || '').trim(); if (x) { addFilm(x, v); wipe(id); } },
   film: v => { const [id, st] = v.split('|'), f = S.films[id]; sheet(`<h2>${esc(f.t)}</h2><label>Título<input id="f-t" value="${esc(f.t)}"></label>${st || f.st === 'vista' ? `<div class="g2"><label>Nota de 0 a 10<input id="f-r" inputmode="decimal" value="${f.r ?? ''}"></label><label>Día<input id="f-d" type="date" value="${f.d || today()}"></label></div><label>Comentario<input id="f-n" value="${esc(f.note || '')}"></label>` : ''}${foot('sfilm', v, 'xfilm')}`); },
   sfilm: v => { const [id, st] = v.split('|'), o = {t: val('f-t') || S.films[id].t}; if (document.getElementById('f-d')) Object.assign(o, {st: 'vista', r: dec(val('f-r')), d: val('f-d') || today(), note: val('f-n')}); save('films/' + id, o); closeSheet(); refresh(true); }, xfilm: v => { drop('films/' + v.split('|')[0]); closeSheet(); refresh(true); },
-  allf: () => { S.allf = true; refresh(true); },
+  allf: () => { S.allf = !S.allf; refresh(true); },
   pickfilm: () => { const p = films('ver').filter(f => f.id !== S.pick); S.pick = p[Math.floor(Math.random() * p.length)].id; refresh(true); },
   badd: v => { const [p, b] = v.split('|'), id = `b-${p}-${b}`, x = (S.draft[id] || '').trim(); if (!x) return; save(`bd/${p}-${b}`, {items: [...(bd(p, b).items || []), {id: uid(), t: x}]}); wipe(id); },
   btick: v => { const [p, b, i] = v.split('|'), B = blocksOf(p).find(x => x.id === b), D_ = bd(p, b); if (B.k === 'diaria') save(`bd/${p}-${b}`, {on: {[today()]: {[i]: !D_.on?.[today()]?.[i]}}}); else save(`bd/${p}-${b}`, {items: D_.items.map(x => x.id === i ? {...x, ok: !x.ok} : x)}); refresh(true); },
@@ -244,8 +244,8 @@ async function diaryCsv(file) {
   throw new Error('diario');
 }
 function readDiary(t) {
-  const R = csvRows(t.replace(/^\uFEFF/, '')), H = (R[0] || []).map(x => x.trim()), c = n => H.indexOf(n), [n, w, y, r, rw] = ['Name', 'Watched Date', 'Year', 'Rating', 'Rewatch'].map(c); if (n < 0 || w < 0) throw new Error('diario');
-  return R.slice(1).filter(x => x[n] && /^\d{4}-\d\d-\d\d$/.test(x[w] || '')).map(x => { const o = {t: x[n].slice(0, 140), d: x[w]}, k = parseFloat(x[r]); if (+x[y]) o.y = +x[y]; if (k > 0) o.r = k * 2; if (x[rw] === 'Yes') o.rw = true; return o; }).sort((a, b) => b.d.localeCompare(a.d)).slice(0, 5000);
+  const R = csvRows(t.replace(/^\uFEFF/, '')), H = (R[0] || []).map(x => x.trim()), c = n => H.indexOf(n), [n, w, y, r, rw] = ['Name', 'Watched Date', 'Year', 'Rating', 'Rewatch'].map(c), u = c('Letterboxd URI'); if (n < 0 || w < 0) throw new Error('diario');
+  return R.slice(1).filter(x => x[n] && /^\d{4}-\d\d-\d\d$/.test(x[w] || '')).map(x => { const o = {t: x[n].slice(0, 140), d: x[w]}, k = parseFloat(x[r]); if (+x[y]) o.y = +x[y]; if (k > 0) o.r = k * 2; if (x[rw] === 'Yes') o.rw = true; if (/^https:\/\/(boxd\.it|letterboxd\.com)\//.test(x[u] || '')) o.u = x[u]; return o; }).sort((a, b) => b.d.localeCompare(a.d)).slice(0, 5000);
 }
 async function lbFile(el) {
   const file = el.files?.[0]; if (!file) return; S.busy.lbimp = true; refresh(true);
