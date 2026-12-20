@@ -4,7 +4,7 @@ import { createClient } from 'npm:@supabase/supabase-js@2.45.4';
 import ICAL from 'npm:ical.js@2.1.0';
 import { add, b64u, feed, icsHost, local, newKeys, pushHost, readIcs, seal, tomorrow, vapid } from './lib.js';
 
-import { GARMIN, INTERVALS, KEYS, garminActs, garminUrls, jwt, keepDays, keepList, readGarmin, readGarminActs, readIntervals, readIntervalsActs, readLetterboxd } from './conectores.js';
+import { csv, readCartera, sheetTabs, GARMIN, INTERVALS, KEYS, garminActs, garminUrls, jwt, keepDays, keepList, readGarmin, readGarminActs, readIntervals, readIntervalsActs, readLetterboxd } from './conectores.js';
 
 const SITE = 'https://jaumesalom10.github.io', APP = SITE + '/arc/';
 const db = createClient(Deno.env.get('SUPABASE_URL')!, Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!, {auth: {persistSession: false}});
@@ -79,10 +79,26 @@ async function letterboxd(v: Any, _u: string, old: Any) {
   const r = await fetch(`https://letterboxd.com/${v.key}/rss/`, {headers: {Accept: 'application/rss+xml, text/xml', 'User-Agent': 'Arc/1.0 (personal RSS reader)'}, signal: AbortSignal.timeout(20000)}), t = await r.text();
   if (r.status === 404) throw new Bad('usuario'); if (!r.ok || !t.includes('<rss')) throw new Error('estado ' + r.status); return {user: v.key, f: keepList(old?.user === v.key ? old?.f : [], readLetterboxd(t), 1500, 'd')};
 }
-const CON: Any = {garmin, intervals, letterboxd};
+// La hoja tiene que estar compartida con enlace de lector; si pide iniciar sesión, es privada.
+async function page(url: string) {
+  for (let i = 0; i < 4; i++) {
+    const u = new URL(url); if (u.protocol !== 'https:' || !/^(docs\.google\.com|[\w-]+\.googleusercontent\.com)$/.test(u.hostname)) throw new Bad('privada');
+    const r = await fetch(url, {redirect: 'manual', signal: AbortSignal.timeout(25000)}); if (r.status >= 300 && r.status < 400) { await r.body?.cancel(); url = new URL(r.headers.get('location') || '', url).href; continue; }
+    const t = await r.text(); if ([401, 403, 404, 410].includes(r.status)) throw new Bad('privada'); if (!r.ok) throw new Error('estado ' + r.status); return t;
+  }
+  throw new Error('saltos');
+}
+async function hoja(v: Any, user: string, _old: Any, today: string) {
+  const b = `https://docs.google.com/spreadsheets/d/${v.key}`, tabs = sheetTabs(await page(b + '/htmlview')) as Any, get = async (n: string) => tabs[n] == null ? null : csv(await page(`${b}/export?format=csv&gid=${tabs[n]}`));
+  if (tabs.Cartera == null) throw new Bad('tabla');
+  const [c, d, r] = await Promise.all([get('Cartera'), get('Dividendos').catch(() => null), get('Resumen').catch(() => null)]), k = readCartera(c, d, r) as Any; if (!k) throw new Bad('tabla');
+  const tot = Math.round(((k.V || k.pos.reduce((a: number, p: Any) => a + p.val, 0)) + k.cash) * 100) / 100, val = (await rows(user, ['meta'])).meta.valor;
+  await put(user, 'meta', 'cartera', {...k, at: Date.now()}); await put(user, 'meta', 'valor', {...val, d: {...val?.d, [today]: tot}}); return {n: k.pos.length, tot};
+}
+const CON: Any = {hoja, garmin, intervals, letterboxd};
 async function syncOne(user: string, c: string, v: Any, tz: string) {
   const old = (await db.from('arc_items').select('body').eq('user_id', user).eq('kind', 'a3:meta').eq('id', c).maybeSingle()).data?.body as Any, [today] = local(new Date(), tz);
-  const body = {...await CON[c](v, user, old, today), at: Date.now(), err: null}; await put(user, 'meta', c, body); return {dias: Object.keys(body.days || {}).length, entrenos: body.acts?.length || 0, pelis: body.f?.length || 0};
+  const body = {...await CON[c](v, user, old, today), at: Date.now(), err: null}; await put(user, 'meta', c, body); return {dias: Object.keys(body.days || {}).length, entrenos: body.acts?.length || 0, pelis: body.f?.length || 0, n: body.n || 0, tot: body.tot || 0};
 }
 async function syncAll(user: string, tz: string, every: number) {
   const {data} = await db.from('arc_private').select('id,v').in('id', Object.keys(CON).map(c => cid(c, user))), out: Any = {};

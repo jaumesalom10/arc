@@ -7,7 +7,7 @@ const pad = n => String(n).padStart(2, '0');
 const clock = x => { if (x == null) return null; const d = new Date(typeof x === 'number' ? x : /[zZ]$|[+-]\d\d:?\d\d$/.test(x) ? x : x + 'Z'); return isNaN(d) ? null : pad(d.getUTCHours()) + ':' + pad(d.getUTCMinutes()); };
 const kind = k => { k = String(k || '').toLowerCase(); for (const [re, v] of [[/hiit/, 'HighIntensityIntervalTraining'], [/strength/, 'WeightTraining'], [/run/, 'Run'], [/cycl|bik|ride/, 'Ride'], [/swim/, 'Swim'], [/padel|paddelball/, 'Padel'], [/walk/, 'Walk'], [/hik/, 'Hike'], [/climb|boulder/, 'RockClimbing'], [/basket/, 'Basketball'], [/row/, 'Rowing'], [/yoga/, 'Yoga']]) if (re.test(k)) return v; return k ? k[0].toUpperCase() + k.slice(1).replace(/_/g, ' ') : 'Workout'; };
 
-export const KEYS = {garmin: k => /^\S{20,3000}$/.test(k) && k, intervals: k => /^[\w-]{10,100}$/.test(k) && k, letterboxd: k => { const m = String(k).match(/^(?:https?:\/\/)?(?:www\.)?letterboxd\.com\/([\w-]{1,40})\/?/i) || String(k).match(/^@?([\w-]{1,40})$/); return m && m[1].toLowerCase(); }};
+export const KEYS = {hoja: k => { const m = String(k).match(/\/spreadsheets\/(?:u\/\d+\/)?d\/([\w-]{20,80})(?:[\/?#]|$)/); return m && m[1] !== 'e' && m[1]; }, garmin: k => /^\S{20,3000}$/.test(k) && k, intervals: k => /^[\w-]{10,100}$/.test(k) && k, letterboxd: k => { const m = String(k).match(/^(?:https?:\/\/)?(?:www\.)?letterboxd\.com\/([\w-]{1,40})\/?/i) || String(k).match(/^@?([\w-]{1,40})$/); return m && m[1].toLowerCase(); }};
 
 /* ---------- Garmin Connect Personal API ---------- */
 export const GARMIN = 'https://personal.connectapi.garmin.com';
@@ -47,3 +47,16 @@ export function readLetterboxd(xml) {
 // Se conserva lo ya guardado: los servicios solo devuelven lo más reciente.
 export const keepDays = (a, b, today) => Object.fromEntries(Object.entries({...a, ...b}).filter(([d]) => d >= add(today, -400)).sort());
 export const keepList = (a, b, n, k) => [...b, ...(a || []).filter(x => !b.some(y => y.id === x.id))].sort((x, y) => String(y[k]).localeCompare(String(x[k]))).slice(0, n);
+
+/* ---------- Hoja de inversiones (Google Sheets compartida con enlace de lector) ---------- */
+export const sheetTabs = html => Object.fromEntries([...String(html).matchAll(/items\.push\(\{name: "((?:[^"\\]|\\.)*)"[\s\S]{0,600}?gid: "(\d+)"/g)].map(m => [m[1].replace(/\\x([\da-f]{2})|\\u([\da-f]{4})/gi, (_, a, b) => String.fromCharCode(parseInt(a || b, 16))).replace(/\\(.)/g, '$1'), m[2]]));
+export function csv(s) { const o = []; let r = [], c = '', q = false; s = String(s); for (let i = 0; i < s.length; i++) { const x = s[i]; if (q) { if (x === '"') { if (s[i + 1] === '"') { c += x; i++; } else q = false; } else c += x; } else if (x === '"') q = true; else if (x === ',') { r.push(c); c = ''; } else if (x === '\n' || x === '\r') { if (x === '\r' && s[i + 1] === '\n') i++; r.push(c); o.push(r); r = []; c = ''; } else c += x; } if (c || r.length) { r.push(c); o.push(r); } return o; }
+const eur = x => { x = String(x ?? ''); const n = parseFloat(x.replace(/[^\d,.-]/g, '').replace(/\./g, '').replace(',', '.').replace(/-/g, '')); return isNaN(n) ? null : /\(|-|−/.test(x) ? -n : n; };
+export function readCartera(v, dv, rs) {
+  const h = v.findIndex(r => r[0] === 'Activo' && r[1] === 'Ticker'); if (h < 0) return null;
+  const C = {n: 'Activo', tk: 'Ticker', sec: 'Sector', cur: 'Divisa', sh: 'Acciones', avg: 'Precio medio (divisa)', px: 'Precio actual (divisa)', val: 'Valor actual (€)', cost: 'Coste (€)', res: 'Resultado (€)'}, pos = [];
+  for (const r of v.slice(h + 1)) { if (!r[1]) break; const o = {}; for (const k in C) { const x = r[v[h].indexOf(C[k])]; o[k] = ['n', 'tk', 'sec', 'cur'].includes(k) ? x || '' : eur(x); } if (o.val != null) pos.push(o); }
+  const lab = t => { for (const r of v.slice(0, h)) { const i = r.indexOf(t); if (i >= 0) return eur(r[i + 1]); } return null; }, dr = (dv || []).find(r => r[0] === 'Total mensual') || [];
+  let sales = null; (rs || []).forEach((r, i) => { const j = r.indexOf('Resultado ventas 2026'); if (j >= 0) sales = eur(rs[i + 1]?.[j]); });
+  return pos.length ? {pos: pos.sort((a, b) => b.val - a.val), cash: lab('Efectivo disponible') || 0, V: lab('Posiciones confirmadas'), K: lab('Coste confirmado'), div: dr.slice(2, 14).map(x => eur(x) || 0), divT: eur(dr[14]), sales} : null;
+}
