@@ -4,7 +4,7 @@ import { createClient } from 'npm:@supabase/supabase-js@2.45.4';
 import ICAL from 'npm:ical.js@2.1.0';
 import { add, b64u, feed, icsHost, local, newKeys, pushHost, readIcs, seal, tomorrow, vapid } from './lib.js';
 
-import { csv, dirQuery, readDirs, readCartera, sheetTabs, GARMIN, INTERVALS, KEYS, garminActs, garminUrls, jwt, keepDays, keepList, readGarmin, readGarminActs, readIntervals, readIntervalsActs, readLetterboxd } from './conectores.js';
+import { csv, readLbTotals, dirQuery, readDirs, readCartera, sheetTabs, GARMIN, INTERVALS, KEYS, garminActs, garminUrls, jwt, keepDays, keepList, readGarmin, readGarminActs, readIntervals, readIntervalsActs, readLetterboxd } from './conectores.js';
 
 const SITE = 'https://jaumesalom10.github.io', APP = SITE + '/arc/';
 const db = createClient(Deno.env.get('SUPABASE_URL')!, Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!, {auth: {persistSession: false}});
@@ -80,7 +80,9 @@ async function letterboxd(v: Any, _u: string, old: Any) {
   if (r.status === 404) throw new Bad('usuario'); if (!r.ok || !t.includes('<rss')) throw new Error('estado ' + r.status); const prev = (old?.user === v.key ? old?.f : []) || [], now = readLetterboxd(t) as Any[];
   for (const f of now) f.dir = prev.find((x: Any) => x.id === f.id)?.dir; const miss = [...new Set(now.filter(f => f.m && !f.dir).map(f => f.m))];
   if (miss.length) try { const w = await fetch('https://query.wikidata.org/sparql?format=json&query=' + encodeURIComponent(dirQuery(miss)), {headers: {Accept: 'application/sparql-results+json', 'User-Agent': 'Arc/1.0 (https://github.com/jaumesalom10/arc; personal film diary)'}, signal: AbortSignal.timeout(15000)}); if (!w.ok) throw new Error('estado ' + w.status); const d = readDirs(await w.json()) as Any; for (const f of now) f.dir = f.dir || d[f.m]; } catch (e) { console.warn('wikidata', e instanceof Error ? e.message : ''); }
-  return {user: v.key, f: keepList(prev, now, 1500, 'd')};
+  let tot = old?.user === v.key ? old?.tot : null;
+  try { const w = await fetch(`https://letterboxd.com/${v.key}/`, {headers: {Accept: 'text/html', 'User-Agent': 'Arc/1.0 (https://github.com/jaumesalom10/arc; personal film diary)'}, signal: AbortSignal.timeout(15000)}); if (!w.ok) { await w.body?.cancel(); throw new Error('estado ' + w.status); } const t = readLbTotals(await w.text()); if (t) tot = t; else console.warn('letterboxd totales: no encontrados'); } catch (e) { console.warn('letterboxd totales', e instanceof Error ? e.message : ''); }
+  return {user: v.key, tot, f: keepList(prev, now, 1500, 'd')};
 }
 // La hoja tiene que estar compartida con enlace de lector; si pide iniciar sesión, es privada.
 async function page(url: string) {
@@ -101,7 +103,7 @@ async function hoja(v: Any, user: string, _old: Any, today: string) {
 const CON: Any = {hoja, garmin, intervals, letterboxd};
 async function syncOne(user: string, c: string, v: Any, tz: string) {
   const old = (await db.from('arc_items').select('body').eq('user_id', user).eq('kind', 'a3:meta').eq('id', c).maybeSingle()).data?.body as Any, [today] = local(new Date(), tz);
-  const body = {...await CON[c](v, user, old, today), at: Date.now(), err: null}; await put(user, 'meta', c, body); return {dias: Object.keys(body.days || {}).length, entrenos: body.acts?.length || 0, pelis: body.f?.length || 0, n: body.n || 0, tot: body.tot || 0};
+  const body = {...await CON[c](v, user, old, today), at: Date.now(), err: null}; await put(user, 'meta', c, body); return {dias: Object.keys(body.days || {}).length, entrenos: body.acts?.length || 0, pelis: body.f?.length || 0, n: body.n || 0, tot: typeof body.tot === 'number' ? body.tot : 0};
 }
 async function syncAll(user: string, tz: string, every: number) {
   const {data} = await db.from('arc_private').select('id,v').in('id', Object.keys(CON).map(c => cid(c, user))), out: Any = {};
