@@ -149,8 +149,12 @@ function streak(h) {
   let m = mon(t); if (inWeek(h, m) < h.n) m = add(m, -7); while (inWeek(h, m) >= h.n && n < 200) { n++; m = add(m, -7); }
   return n ? `${n} ${n === 1 ? 'semana cumplida' : 'semanas seguidas'}` : '';
 }
-const goals = () => Object.entries(S.goals).map(([id, g]) => ({id, ...g, steps: g.steps || []})).sort((a, b) => (a.due || '9').localeCompare(b.due || '9'));
-const north = () => goals().find(g => !g.done && g.due && g.due >= today());
+const goals = () => Object.entries(S.goals).map(([id, g]) => ({id, ...g, steps: g.steps || []})).sort((a, b) => (a.ord ?? 99) - (b.ord ?? 99) || (a.due || '9').localeCompare(b.due || '9'));
+const north = () => goals().find(g => !g.done && g.top) || goals().filter(g => !g.done && g.due && g.due >= today()).sort((a, b) => a.due.localeCompare(b.due))[0];
+// Semana cumplida: en cada objetivo con mínimo, wk[lunes] = true (cumplido) o false (por debajo). Sin marcar = aún no revisada.
+const weekly = () => goals().filter(g => !g.done && g.min);
+const wkOk = (g, Y) => Object.entries(g.wk || {}).filter(([m, v]) => v === true && add(m, 6).startsWith(String(Y))).length;
+const wkLow2 = (g, m) => g.wk?.[add(m, -7)] === false && g.wk?.[add(m, -14)] === false;
 const slept = d => { const s = day(d).sleep; if (!s?.bed || !s?.up) return rest(d).h ?? null; let m = mins(s.up) - mins(s.bed); if (m <= 0) m += 1440; return m / 60; };
 const hm = h => `${Math.floor(h + 1 / 120)} h ${pad(Math.round(h * 60) % 60)}`;
 const isRun = k => /Run/.test(k), isGym = k => /Weight|HighInt|Workout|Crossfit/.test(k);

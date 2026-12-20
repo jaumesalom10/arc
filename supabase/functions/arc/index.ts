@@ -2,7 +2,7 @@
 //  · la app, con la sesión de la persona; · el reloj de la base de datos, con un secreto; · el calendario del móvil, con un enlace privado.
 import { createClient } from 'npm:@supabase/supabase-js@2.45.4';
 import ICAL from 'npm:ical.js@2.1.0';
-import { add, b64u, feed, icsHost, local, newKeys, pushHost, readIcs, seal, tomorrow, vapid } from './lib.js';
+import { add, b64u, dow, feed, icsHost, local, mon, newKeys, pushHost, readIcs, seal, tomorrow, vapid } from './lib.js';
 
 import { csv, dirQuery, readDirs, readCartera, sheetTabs, GARMIN, INTERVALS, KEYS, garminActs, garminUrls, jwt, keepDays, keepList, readGarmin, readGarminActs, readIntervals, readIntervalsActs, readLetterboxd } from './conectores.js';
 
@@ -119,9 +119,21 @@ async function background() {
 }
 const zone = (z: unknown) => { try { new Intl.DateTimeFormat('es', {timeZone: String(z)}); return z ? String(z) : 'Europe/Madrid'; } catch { return 'Europe/Madrid'; } };
 
+// Revisión semanal: domingo a las 19:00 (hora de la persona), un aviso que abre Objetivos.
+async function sunday(user: string, tz: string) {
+  const [d, h] = local(new Date(), tz); if (dow(d) !== 6 || h < '19:00' || h > '20:30') return 0;
+  const id = 'revision:' + user; if ((await priv(id))?.d === d) return 0;
+  await db.from('arc_private').upsert({id, v: {d}});
+  const g = Object.values((await rows(user, ['goals'])).goals).filter((x: Any) => !x.done && x.min) as Any[], m = mon(d);
+  if (!g.length) return 0;
+  const low = g.filter(x => x.wk?.[add(m, -7)] === false), body = [`¿Has cumplido el mínimo esta semana? Marca tus ${g.length} objetivos en Arc.`, ...(low.length ? [`La semana pasada quedaste por debajo en: ${low.map(x => x.name).slice(0, 3).join('; ')}.`] : [])].join('\n');
+  const p = await push(user, {title: 'Revisión del domingo', body, url: APP + '#objetivos'}); if (!p.ok && p.fail.length) await db.from('arc_private').upsert({id, v: {d: '', fail: p.fail}});
+  return p.ok ? 1 : 0;
+}
 async function nightly() {
   const {data} = await db.from('arc_items').select('user_id,body').eq('kind', 'a3:meta').eq('id', 'aviso'); let sent = 0;
   for (const r of (data || []) as Any[]) {
+    if (r.body?.rev !== false) sent += await sunday(r.user_id, zone(r.body?.tz)).catch(e => { console.error('domingo', e?.message); return 0; });
     const a = r.body || {}; if (!a.on || !/^\d\d:\d\d$/.test(a.h || '')) continue;
     const tz = zone(a.tz), [d, h] = local(new Date(), tz), m = (x: string) => +x.slice(0, 2) * 60 + +x.slice(3), late = m(h) - m(a.h); if (late < 0 || late > 90) continue;
     const id = 'aviso:' + r.user_id; if ((await priv(id))?.d === d) continue;
