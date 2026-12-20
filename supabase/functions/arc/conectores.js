@@ -44,12 +44,6 @@ export function readLetterboxd(xml) {
   }
   return out;
 }
-// El feed solo trae las 10 últimas; los totales están en la cabecera del perfil público.
-export function readLbTotals(html) {
-  const o = {}, n = s => +String(s).replace(/\D/g, '');
-  for (const [, href, v] of String(html).matchAll(/<a[^>]*href="([^"]+)"[^>]*>\s*<span class="value">\s*([\d.,\s\u00a0]+)<\/span>/g)) { const m = href.match(/^\/[\w-]+\/(?:films\/)?(?:diary\/for\/(\d{4})|films)\/?$/); if (!m) continue; if (m[1]) { o.y = +m[1]; o.ny = n(v); } else o.n = n(v); }
-  return o.n || o.ny ? o : null;
-}
 // Letterboxd no da el director: se busca en Wikidata por el código de TMDB de cada película.
 export const dirQuery = ids => `SELECT ?id ?dLabel WHERE { VALUES ?id { ${ids.map(i => `"${+i}"`).join(' ')} } ?f wdt:P4947 ?id; wdt:P57 ?d. SERVICE wikibase:label { bd:serviceParam wikibase:language "es,en,mul,ca,fr,de,it". } }`;
 export function readDirs(j) { const o = {}; for (const b of j?.results?.bindings || []) { const n = b.dLabel?.value, i = b.id?.value; if (i && n && !/^Q\d+$/.test(n)) { o[i] = o[i] || []; if (!o[i].includes(n) && o[i].length < 3) o[i].push(n.slice(0, 60)); } } return Object.fromEntries(Object.entries(o).map(([k, v]) => [k, v.join(' y ').replace(/ y (?=.* y )/g, ', ')])); }
