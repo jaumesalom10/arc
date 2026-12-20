@@ -64,7 +64,7 @@ export function tomorrow(data, today) {
   const d = add(today, 1), T = Object.values(data.tasks || {}), ev = (data.gcal?.ev || []).filter(e => e.d === d);
   const mine = T.filter(t => t.rep ? t.rep.includes(dow(d)) && (t.from || '') <= d : t.date === d && !t.done), late = T.filter(t => !t.rep && !t.done && t.date && t.date < d), run = sessions(data.plan, d);
   const due = Object.values(data.goals || {}).flatMap(g => [...(g.done ? [] : [{t: g.name, d: g.due}]), ...(g.steps || []).filter(s => !s.ok).map(s => ({t: s.t, d: s.due}))]).filter(x => x.d && x.d >= d && x.d <= add(d, 2));
-  const timed = [...ev.filter(e => e.h).map(e => [e.h, e.t]), ...mine.filter(t => t.time).map(t => [t.time, t.text])].sort((a, b) => a[0].localeCompare(b[0])).map(x => x.join(' ')), free = mine.filter(t => !t.time).sort((a, b) => !!b.top - !!a.top).map(t => (t.top ? '★ ' : '') + t.text);
+  const timed = [...ev.filter(e => e.h).map(e => [e.h, e.t]), ...mine.filter(t => t.time).map(t => [t.end > t.time ? `${t.time}–${t.end}` : t.time, t.text])].sort((a, b) => a[0].localeCompare(b[0])).map(x => x.join(' ')), free = mine.filter(t => !t.time).sort((a, b) => !!b.top - !!a.top).map(t => (t.top ? '★ ' : '') + t.text);
   const n = timed.length + free.length + run.length + ev.filter(e => !e.h).length, day = DL[dow(d)][0].toUpperCase() + DL[dow(d)].slice(1) + ' ' + +d.slice(8);
   const lines = [...ev.filter(e => !e.h).map(e => e.t), ...timed, ...run.map(s => s.n + (s.km ? `, ${num(s.km)} km` : '')), ...free], more = lines.length - 6, body = lines.slice(0, 6);
   if (more > 0) body.push(`y ${more} más`);
@@ -76,8 +76,8 @@ export function tomorrow(data, today) {
 /* ---------- Calendario de salida: lo de Arc, en el móvil ---------- */
 export function feed(data, now = new Date()) {
   const e = s => String(s).replace(/\\/g, '\\\\').replace(/;/g, '\\;').replace(/,/g, '\\,').replace(/\r?\n/g, '\\n'), stamp = now.toISOString().replace(/[-:]|\.\d+/g, ''), c = s => s.replace(/-/g, ''), BY = ['MO', 'TU', 'WE', 'TH', 'FR', 'SA', 'SU'], out = [];
-  const ev = (id, t, d, h, extra = []) => out.push('BEGIN:VEVENT', `UID:${id}@arc`, `DTSTAMP:${stamp}`, h ? `DTSTART:${c(d)}T${h.replace(':', '')}00` : `DTSTART;VALUE=DATE:${c(d)}`, ...(h ? ['DURATION:PT30M'] : []), `SUMMARY:${e(t)}`, ...extra, 'END:VEVENT');
-  for (const [id, t] of Object.entries(data.tasks || {})) { if (t.rep?.length) { let d = t.from; while (!t.rep.includes(dow(d))) d = add(d, 1); ev(id, t.text, d, t.time, [`RRULE:FREQ=WEEKLY;BYDAY=${t.rep.map(i => BY[i]).join(',')}`]); } else if (t.date && !t.done) ev(id, t.text, t.date, t.time); }
+  const ev = (id, t, d, h, extra = [], f = null) => out.push('BEGIN:VEVENT', `UID:${id}@arc`, `DTSTAMP:${stamp}`, h ? `DTSTART:${c(d)}T${h.replace(':', '')}00` : `DTSTART;VALUE=DATE:${c(d)}`, ...(h ? [f && f > h ? `DTEND:${c(d)}T${f.replace(':', '')}00` : 'DURATION:PT30M'] : []), `SUMMARY:${e(t)}`, ...extra, 'END:VEVENT');
+  for (const [id, t] of Object.entries(data.tasks || {})) { if (t.rep?.length) { let d = t.from; while (!t.rep.includes(dow(d))) d = add(d, 1); ev(id, t.text, d, t.time, [`RRULE:FREQ=WEEKLY;BYDAY=${t.rep.map(i => BY[i]).join(',')}`], t.end); } else if (t.date && !t.done) ev(id, t.text, t.date, t.time, [], t.end); }
   for (const w of data.plan?.weeks || []) w.s.forEach((s, i) => { const k = w.m + '-' + i; if (!data.plan.ok?.[k]) ev('plan-' + k, s.n + (s.km ? ` · ${num(s.km)} km` : ''), data.plan.mv?.[k] || add(w.m, s.d)); });
   for (const [id, g] of Object.entries(data.goals || {})) { if (g.due && !g.done) ev('obj-' + id, g.name, g.due); (g.steps || []).forEach((s, i) => { if (s.due && !s.ok) ev(`paso-${id}-${i}`, s.t, s.due); }); }
   const fold = l => { const b = te.encode(l); if (b.length <= 74) return l; let o = '', n = 0; for (const ch of l) { const k = te.encode(ch).length; if (n + k > 73) { o += '\r\n '; n = 1; } o += ch; n += k; } return o; };
