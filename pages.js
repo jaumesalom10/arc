@@ -204,10 +204,13 @@ function viewCuerpo() {
   ${card('Respira', '4 segundos dentro, 4 fuera', `<button id="puff" data-a="puff" class="${S.puff ? 'go' : ''}">${S.puff ? '' : '1 minuto'}</button>`)}</div>${extra('cuerpo')}`;
 }
 // Indicador, mínimo semanal y si esta semana se ha cumplido. Las 8 últimas semanas, en puntos: lleno cumplida, rojo por debajo.
+// Objetivos que se rellenan solos con Lectura y Películas. Solo cuenta lo terminado o visto dentro del año del objetivo.
+const yearCount = (k, Y) => { Y = String(Y); if (k === 'libros') return books('leido').filter(b => String(b.d || '').startsWith(Y)).length; const tot = lbTot(); return Math.max(tot?.y === +Y ? tot.ny : 0, films('vista').filter(f => f.d?.startsWith(Y)).length); };
+const autoBox = (g, Y) => (g.auto || []).map(([k, goal, n]) => { const x = yearCount(k, Y); return `<div class="st" style="gap:4px"><div class="row sp nw"><span class="sm"><b>${x}</b> de ${goal} ${n} en ${Y}</span><button class="lk sm" data-a="tab" data-v="${k === 'libros' ? 'lectura' : 'peliculas'}">Ver</button></div><div class="bar"><i style="width:${Math.min(100, x / goal * 100)}%"></i></div></div>`; }).join('');
 function minBox(g, m, t, Y) {
-  if (!g.min && !g.ind) return '';
+  if (!g.min && !g.ind) return autoBox(g, Y);
   const v = g.wk?.[m], w = [7,6,5,4,3,2,1,0].map(i => add(m, -7 * i)), n = wkOk(g, Y);
-  return `${g.ind ? `<p class="sm"><b>Indicador:</b> ${esc(g.ind)}</p>` : ''}${g.min ? `<p class="sm"><b>Mínimo semanal:</b> ${esc(g.min)}</p>
+  return `${autoBox(g, Y)}${g.ind ? `<p class="sm"><b>Indicador:</b> ${esc(g.ind)}</p>` : ''}${g.min ? `<p class="sm"><b>Mínimo semanal:</b> ${esc(g.min)}</p>
   <div class="row nw"><span class="tx sm">${m === mon(t) ? 'Esta semana' : `Semana del ${fd(m)}`}</span><button class="chip" data-a="gwk" data-v="${g.id}|${m}|1" aria-pressed="${v === true}">Cumplido</button><button class="chip" data-a="gwk" data-v="${g.id}|${m}|0" aria-pressed="${v === false}">Por debajo</button></div>
   <div class="row nw"><span class="dots" aria-hidden="true">${w.map(x => `<i class="${g.wk?.[x] === true ? 'on' : g.wk?.[x] === false ? 'no' : ''} ${x === m ? 't' : ''}"></i>`).join('')}</span><span class="mut sm">${n} ${n === 1 ? 'semana cumplida' : 'semanas cumplidas'} en ${Y}</span></div>
   ${wkLow2(g, m) ? '<p class="sm" style="color:var(--dn)"><b>Dos semanas seguidas por debajo del mínimo.</b> La revisión de este domingo va solo de esto.</p>' : ''}` : ''}`;
