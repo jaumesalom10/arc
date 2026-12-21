@@ -9,7 +9,7 @@ Planificador personal: un General en mosaico y una página para cada parte del d
 
 | Archivo | Qué es |
 |---|---|
-| `index.html`, `core.js`, `pages.js`, `app.js` | La app |
+| `index.html`, `core.js`, `pages.js`, `panel.js`, `app.js` | La app |
 | `nube.js` | Sesión, sincronización, cola sin conexión, Reading Arc y avisos |
 | `sw.js` | Apertura sin conexión y recepción de avisos |
 | `config.js` | Direcciones y claves públicas de Supabase |
