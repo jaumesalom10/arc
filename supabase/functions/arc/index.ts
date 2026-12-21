@@ -1,5 +1,6 @@
 // Arc: función de Supabase. Comprueba ella misma quién llama:
-//  · la app, con la sesión de la persona; · el reloj de la base de datos, con un secreto; · el calendario del móvil, con un enlace privado.
+//  · la app, con la sesión de la persona; · el reloj de la base de datos, con un secreto; · el calendario del móvil, con un enlace privado;
+//  · los widgets del iPhone, con otro enlace privado (arc_private widget:<usuario>).
 import { createClient } from 'npm:@supabase/supabase-js@2.45.4';
 import ICAL from 'npm:ical.js@2.1.0';
 import { add, b64u, dow, feed, icsHost, local, mon, newKeys, pushHost, readIcs, seal, tomorrow, vapid } from './lib.js';
@@ -143,10 +144,35 @@ async function nightly() {
   return sent;
 }
 
+/* ---------- Widgets del iPhone: leen un resumen y marcan tareas hechas con su propio enlace privado ---------- */
+const wjson = (o: unknown, status = 200) => new Response(JSON.stringify(o), {status, headers: {'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store'}});
+async function widget(req: Request, t: string) {
+  if (!/^[\w-]{30,80}$/.test(t)) return wjson({error: 'no'}, 404);
+  const {data: w} = await db.from('arc_private').select('id').like('id', 'widget:%').eq('v->>t', t).maybeSingle(); if (!w) return wjson({error: 'no'}, 404);
+  const user = String(w.id).slice(7);
+  if (req.method === 'POST') {
+    const q = await req.json().catch(() => ({})) as Any, id = String(q.done || '');
+    const {data: r} = await db.from('arc_items').select('body').eq('user_id', user).eq('kind', 'a3:tasks').eq('id', id).maybeSingle(); if (!r) return wjson({error: 'tarea'}, 404);
+    const b = r.body as Any; if (b.rep?.length) return wjson({error: 'repetida'}, 400);
+    await put(user, 'tasks', id, {...b, done: !q.undo, at: Date.now()}); return wjson({ok: true, id, done: !q.undo});
+  }
+  if (req.method !== 'GET') return wjson({error: 'método'}, 405);
+  const d = await rows(user, ['tasks', 'goals', 'meta']), tz = zone(d.meta.aviso?.tz), [today, hora] = local(new Date(), tz);
+  const tasks = Object.entries(d.tasks as Record<string, Any>).map(([id, x]) => ({id, text: String(x.text || ''), date: x.date || null, time: x.time || null, top: !!x.top, rep: x.rep?.length ? x.rep : null, from: x.from || null, done: !!x.done}))
+    .filter(x => x.rep ? true : !!x.date && x.date >= add(today, -14) && x.date <= add(today, 14)).sort((a, b) => ((a.date || '') + (a.time || '99')).localeCompare((b.date || '') + (b.time || '99'))).slice(0, 80);
+  const goals = Object.entries(d.goals as Record<string, Any>).filter(([, g]) => !g.done).map(([id, g]) => ({id, amb: g.amb || '', min: g.min || '', ord: g.ord || 9, wk: g.wk || {}}));
+  const seen = new Set<string>(), acts = [...(d.meta.garmin?.acts || []), ...(d.meta.intervals?.acts || []), ...(d.meta.strava?.acts || [])]
+    .filter((a: Any) => typeof a?.t === 'string' && a.t >= add(today, -21) && a.s > 0)
+    .filter((a: Any) => { const k = a.t.slice(0, 16); if (seen.has(k)) return false; seen.add(k); return true; })
+    .sort((a: Any, b: Any) => b.t.localeCompare(a.t)).slice(0, 40).map((a: Any) => ({t: a.t, k: a.k, s: a.s, d: a.d || 0}));
+  return wjson({today, hora, tz, tasks, goals, acts});
+}
+
 Deno.serve(async req => {
   try {
     if (req.method === 'OPTIONS') return new Response(null, {headers: cors});
     const url = new URL(req.url);
+    if (url.searchParams.has('w')) return await widget(req, url.searchParams.get('w') || '');
     if (req.method === 'GET') {
       const t = url.searchParams.get('cal') || ''; if (!/^[\w-]{30,80}$/.test(t)) return new Response('No encontrado', {status: 404});
       const {data} = await db.from('arc_items').select('user_id').eq('kind', 'a3:meta').eq('id', 'salida').eq('body->>t', t).maybeSingle(); if (!data) return new Response('No encontrado', {status: 404});
