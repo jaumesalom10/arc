@@ -77,3 +77,52 @@ function glass(w, big) {
   const f = Math.min(1, w / 8), y = 112 - f * 92, o = S.pour != null ? 112 - Math.min(1, S.pour / 8) * 92 : null;
   return `<svg class="gl ${big ? 'xl' : ''}" viewBox="0 0 100 124" role="img" aria-label="${w} de 8 vasos"><defs><clipPath id="gc${big ? 1 : 0}"><path d="M14 10h72l-9 98a6 6 0 0 1-6 5H29a6 6 0 0 1-6-5z"/></clipPath></defs><g clip-path="url(#gc${big ? 1 : 0})"><g ${o != null ? `class="po" style="--o:${o - y}px"` : ''}><rect x="0" y="${y}" width="100" height="124" class="g1"/><rect x="0" y="${y}" width="100" height="2.500" class="g2"/></g></g><path d="M12 8l10 100a8 8 0 0 0 8 7h40a8 8 0 0 0 8-7L88 8" class="g3"/>${[2, 4, 6].map(i => `<path d="M${72 + i * .9} ${112 - i / 8 * 92}h7" class="g4"/>`).join('')}</svg>`;
 }
+
+/* ---------- Vaciar la cabeza: se suelta todo de golpe y Arc lo reparte ---------- */
+const brainBox = () => `<textarea id="brain" data-k placeholder="dentista mar 16h&#10;comprar flores&#10;gimnasio cada lun y jue 7:00" aria-label="Vacía tu cabeza"></textarea><div class="row sp nw"><button class="btn mic" data-a="mic" aria-pressed="${!!S.mic}"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5.500 11.500a6.500 6.500 0 0 0 13 0M12 18v3"/></svg><span>${S.mic ? 'Parar' : 'Dictar'}</span></button><button class="btn p" data-a="brain">Repartir</button></div>`;
+const brainTile = () => { const n = inbox().length; return `<section class="t z bz"><div class="row sp nw"><div class="tt">Vacía tu cabeza</div>${n ? `<button class="lk sm" data-a="sinfecha">${n} sin fecha</button>` : ''}</div>${brainBox()}<p>Suéltalo todo seguido, por voz o en líneas. Lo que lleve día u hora va al calendario y lo demás a tareas.</p></section>`; };
+const cuando = t => [t.rep ? (t.rep.length === 7 ? 'cada día' : 'cada ' + t.rep.map(i => DL[i]).join(', ').replace(/, ([^,]+)$/, ' y $1')) : t.date ? `${cap(t.date === today() ? 'hoy' : t.date === add(today(), 1) ? 'mañana' : DL[dow(t.date)])} ${fd(t.date)}` : '', t.time && t.end ? `${t.time}–${t.end}` : t.time].filter(Boolean).join(' · ');
+function repartoSheet() {
+  const l = S.suelto.ids.filter(id => S.tasks[id]).map(id => ({id, ...S.tasks[id]})); if (!l.length) return closeSheet();
+  const g = (t, x) => x.length ? `<div><h3>${t}</h3><ul class="li">${x.map(y => `<li><button class="tx" data-a="sued" data-v="${y.id}">${esc(y.text)}${cuando(y) ? `<small>${esc(cuando(y))}</small>` : ''}</button><button class="x" data-a="suex" data-v="${y.id}" aria-label="Quitar ${esc(y.text)}">×</button></li>`).join('')}</ul></div>` : '';
+  sheet(`<h2>${l.length} ${l.length === 1 ? 'cosa repartida' : 'cosas repartidas'}</h2>${g('Al calendario', l.filter(x => x.date || x.rep).sort((a, b) => (a.date || '').localeCompare(b.date || '') || (a.time || '').localeCompare(b.time || '')))}${g('A tareas, sin fecha', l.filter(x => !x.date && !x.rep))}<p class="mut sm">Toca una para cambiarla.</p><div class="row sp"><button class="btn p" data-a="close">Listo</button><button class="btn" data-a="sueun">Deshacer</button></div>`);
+}
+/* Voz. En la app instalada del iPhone, Safari no deja escuchar a las webs: ahí se usa el micrófono del teclado. */
+let REC = null;
+function dictar() {
+  if (REC) return REC.stop();
+  const R = window.SpeechRecognition || window.webkitSpeechRecognition, el = $('#brain'), tecla = () => { $('#brain')?.focus(); toast('Pulsa el micrófono del teclado y habla.'); };
+  if (!R || (S.web?.ios && S.web.app)) return tecla();
+  const r = new R(), base = (S.draft.brain || '').trim(); r.lang = 'es-ES'; r.continuous = true; r.interimResults = true;
+  const fin = () => { if (REC !== r) return; REC = null; S.mic = false; refresh(true); };
+  r.onresult = e => { const t = [...e.results].map(x => x[0].transcript.trim()).filter(Boolean).join('\n'); S.draft.brain = [base, t].filter(Boolean).join('\n'); const b = $('#brain'); if (b) { b.value = S.draft.brain; b.scrollTop = b.scrollHeight; } };
+  r.onerror = e => { if (e.error === 'no-speech' || e.error === 'aborted') return; fin(); if (e.error === 'not-allowed') toast('Falta el permiso del micrófono.'); else tecla(); };
+  r.onend = fin; el?.blur(); REC = r; S.mic = true; try { r.start(); } catch (e) { fin(); return tecla(); } refresh(true);
+}
+
+/* ---------- Mapa del año: los objetivos alrededor del centro. Al tocar uno, gira hasta abajo y salen sus pasos ---------- */
+const mapGoals = () => goals();
+const mapName = g => (g.amb || g.name).split(' · ')[0];
+function mapa() {
+  const G = mapGoals(), n = G.length; if (!n) return '';
+  const Y = yearNow(), ok = G.filter(g => g.done).length; if (!G.some(g => g.id === S.map)) { S.map = null; S.rot = 0; }
+  return `<section class="map ${S.map ? 'sel' : ''}" aria-label="Mapa ${Y}"><div class="mp" style="--b:${Math.min(.245, 1.72 / n)};--rot:${S.rot || 0}deg">${G.map((g, i) => {
+    const k = g.steps.filter(s => s.ok).length, N = g.steps.length, f = g.done ? 1 : N ? k / N : Math.min(1, wkOk(g, Y) / 52), falta = N - k;
+    return `<div class="arm ${S.map === g.id ? 'on' : ''} ${g.done ? 'ok' : ''}" data-g="${esc(g.id)}" style="--a:${-90 + i * 360 / n}deg"><i></i><button data-a="mapa" data-v="${esc(g.id)}" aria-expanded="${S.map === g.id}" aria-label="${esc(`${mapName(g)}: ${g.done ? 'conseguido' : N ? `${k} de ${N} pasos` : 'sin pasos'}`)}"><svg viewBox="0 0 48 48" aria-hidden="true"><circle cx="24" cy="24" r="22.800" class="rt"/>${f > 0 ? `<circle cx="24" cy="24" r="22.800" class="rf" pathLength="100" stroke-dasharray="${f * 100} 100" transform="rotate(-90 24 24)"/>` : ''}</svg><span>${esc(mapName(g))}</span>${falta && !g.done ? `<b>${falta}</b>` : ''}</button></div>`; }).join('')}<button class="mc" data-a="mapa" data-v="" aria-label="Mi ${Y}, ver todos"><b>${Y}</b><span>${ok}/${n} logrados</span></button></div><div id="rama" aria-live="polite">${rama()}</div></section>`;
+}
+function rama() {
+  const g = S.map && S.goals[S.map] && mapGoals().find(x => x.id === S.map), t = today(); if (!g) return '<p class="mut sm mh">Toca un objetivo para abrir sus pasos. El número son los que te faltan.</p>';
+  const pend = g.steps.findIndex(s => !s.ok);
+  return `<div class="rm"><h2>${esc(g.name)}</h2>${g.due ? `<p class="mut sm">${g.done ? 'Conseguido' : `Hasta el ${fd(g.due)} de ${g.due.slice(0, 4)}, ${days(diff(g.due, t))}`}</p>` : ''}${g.min ? `<p class="sm"><b>Mínimo semanal:</b> ${esc(g.min)}</p>` : ''}${g.steps.length ? `<ul class="ps">${g.steps.map((s, i) => `<li class="${s.ok ? 'done' : i === pend ? 'nx' : ''}">${ck('step', g.id + '|' + i, s.ok, s.t)}<span class="tx">${esc(s.t)}${s.due ? `<small>${fd(s.due)}${!s.ok ? `, ${days(diff(s.due, t))}` : ''}</small>` : ''}</span></li>`).join('')}</ul>` : '<p class="mut sm">Aún no tiene pasos. Añade el primero.</p>'}${addRow('nm-' + g.id, 'Siguiente paso, con fecha si quieres', 'mstep', g.id)}</div>`;
+}
+function mapaTocar(id) {
+  const G = mapGoals(), n = G.length, i = G.findIndex(g => g.id === id), el = $('.map'); S.map = i < 0 || S.map === id ? null : id;
+  // Gira por el camino corto hasta dejar el elegido abajo, justo encima de sus pasos.
+  if (S.map) { const now = S.rot || 0, d = ((180 - i * 360 / n - now) % 360 + 540) % 360 - 180; S.rot = now + d; } else S.rot = Math.round((S.rot || 0) / 360) * 360;
+  if (!el) return refresh(true);
+  el.classList.toggle('sel', !!S.map); $('.mp', el).style.setProperty('--rot', S.rot + 'deg');
+  el.querySelectorAll('.arm').forEach(a => { const on = a.dataset.g === S.map; a.classList.toggle('on', on); $('button', a).setAttribute('aria-expanded', on); });
+  $('#rama').innerHTML = rama(); $('#rama').querySelectorAll('[data-k]').forEach(e => { if (S.draft[e.id] != null) e.value = S.draft[e.id]; });
+  // En el móvil, sube el mapa lo justo para que se vean los pasos.
+  if (S.map && $('#rama').getBoundingClientRect().top + 220 > innerHeight) scrollBy({top: el.getBoundingClientRect().top - (innerWidth <= 860 ? $('#side').offsetHeight : 0) - 8, behavior: matchMedia('(prefers-reduced-motion:reduce)').matches ? 'auto' : 'smooth'});
+}

@@ -132,17 +132,29 @@ svg.ln{width:100%;height:200px;display:block}svg.ln text{font:600 13px var(--b)}
 #toast{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(24px + env(safe-area-inset-bottom,0px));z-index:60;background:var(--ink);color:var(--bg);border-radius:6px;padding:10px 18px;font-weight:600;width:max-content;max-width:calc(100% - 32px);font-size:15px}
 #focus{position:fixed;inset:0;z-index:50;background:var(--bg);display:grid;grid-template-rows:auto 1fr auto;padding:calc(16px + env(safe-area-inset-top,0px)) 20px calc(26px + env(safe-area-inset-bottom,0px));text-align:center;overflow:auto}#focus svg{width:min(88vw,560px);display:block;margin:auto;overflow:visible}#focus .c{align-self:center;display:grid;gap:16px;justify-items:center}#focus .t{font:600 clamp(60px,17vw,112px)/1 var(--b)}#focus h2{font-size:clamp(24px,5vw,36px);max-width:22ch}
 </style>
+<style>
+/* Vaciar la cabeza y mapa del año */
+.bz{min-height:0}.bz textarea{min-height:104px}.mic svg{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round}.mic rect{fill:currentColor;stroke:none}.mic[aria-pressed=true]{color:var(--acct);box-shadow:inset 0 0 0 1.5px var(--acct)}.mic[aria-pressed=true] svg{animation:mic 1.2s ease-in-out infinite}@keyframes mic{50%{opacity:.35}}
+.map{container-type:inline-size;margin:0 0 34px}.mp{--w:min(100cqw,540px);--d:calc(var(--w)*var(--b));--r:calc((var(--w) - var(--d))/2 - 3px);position:relative;width:var(--w);height:var(--w);margin:0 auto}
+.arm{position:absolute;left:50%;top:50%;width:0;height:0;transform:rotate(calc(var(--a) + var(--rot)));transition:transform .7s cubic-bezier(.3,.8,.3,1)}.arm>i{position:absolute;left:calc(var(--w)*.14);width:calc(var(--r) - var(--w)*.14 - var(--d)/2);border-top:1.5px dashed color-mix(in srgb,var(--acct) 45%,var(--line))}
+.arm>button{position:absolute;left:calc(var(--r) - var(--d)/2);top:calc(var(--d)/-2);width:var(--d);height:var(--d);border-radius:50%;display:grid;place-items:center;text-align:center;padding:calc(var(--d)*.12);background:var(--s1);font-size:clamp(12.500px,calc(var(--w)*.03),15px);font-weight:600;line-height:1.18;transform:rotate(calc(-1*(var(--a) + var(--rot))));transition:transform .7s cubic-bezier(.3,.8,.3,1),background .3s,box-shadow .3s,opacity .3s}
+.arm svg{position:absolute;inset:0}.arm circle{fill:none;stroke-width:1.800}.arm>button>span{position:relative;overflow-wrap:anywhere;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:3;overflow:hidden}.arm>button>b{position:absolute;right:2%;top:2%;min-width:22px;height:22px;border-radius:11px;padding:0 5px;background:var(--acct);color:var(--bg);font-size:13px;line-height:22px}
+.sel .arm:not(.on)>button{opacity:.55}.arm.on>button{background:color-mix(in srgb,var(--acc) 55%,var(--s1));box-shadow:0 0 0 2px var(--acct),0 0 34px color-mix(in srgb,var(--acct) 45%,transparent)}.arm.on>i{border-top:2px solid var(--acct)}.arm.ok>button{background:color-mix(in srgb,var(--acct) 24%,var(--s1))}
+.mc{position:absolute;inset:0;margin:auto;width:28%;height:28%;border-radius:50%;display:grid;place-content:center;text-align:center;color:#fff;background:radial-gradient(circle at 32% 26%,color-mix(in srgb,var(--acct) 80%,var(--acc)),var(--acc) 72%);box-shadow:0 0 54px color-mix(in srgb,var(--acc) 60%,transparent)}.mc b{font:var(--hw) clamp(24px,calc(var(--w)*.07),36px)/1.1 var(--h);letter-spacing:var(--ht)}.mc span{font-size:13px}
+.mh{text-align:center;margin-top:14px}.rm{position:relative;margin:26px auto 0;max-width:620px;background:var(--s1);border:1px solid color-mix(in srgb,var(--acct) 40%,var(--line));border-radius:var(--r0,18px);padding:18px;display:grid;gap:10px;animation:rm .45s .12s both cubic-bezier(.2,.8,.2,1)}.rm::before{content:"";position:absolute;left:50%;bottom:100%;height:30px;border-left:2px solid var(--acct)}@keyframes rm{from{opacity:0;transform:translateY(-10px)}}
+.ps{position:relative;padding-left:4px}.ps li{position:relative;display:flex;align-items:center;gap:12px;min-height:50px}.ps li+li::before{content:"";position:absolute;left:11px;top:-14px;height:28px;border-left:1.5px dashed color-mix(in srgb,var(--acct) 50%,var(--line))}.ps .ck i{border-radius:50%;background:var(--s1);position:relative}.ps .ck[aria-pressed=true] i{background:var(--acct)}.ps .nx .ck i{border-color:var(--acct);box-shadow:0 0 0 4px color-mix(in srgb,var(--acct) 22%,transparent)}
+</style>
 <main><p id="note" hidden></p><div id="view"><p class="mut">Cargando tus datos…</p></div></main>
 </div>
 <div id="sheet" hidden><div role="dialog" aria-modal="true" id="panel"></div></div>
 <div id="focus" role="dialog" aria-modal="true" aria-label="Modo foco" hidden></div>
 <div id="toast" role="status" hidden></div>
-<script src="config.js?v=c1222lect"></script>
+<script src="config.js?v=c1222mapa"></script>
 <script src="vendor/supabase-2.45.4.js"></script>
-<script src="nube.js?v=c1222lect"></script>
-<script src="core.js?v=c1222lect"></script>
-<script src="pages.js?v=c1222lect"></script>
-<script src="panel.js?v=c1222lect"></script>
-<script src="app.js?v=c1222lect"></script>
+<script src="nube.js?v=c1222mapa"></script>
+<script src="core.js?v=c1222mapa"></script>
+<script src="pages.js?v=c1222mapa"></script>
+<script src="panel.js?v=c1222mapa"></script>
+<script src="app.js?v=c1222mapa"></script>
 </body>
 </html>
