@@ -1,5 +1,5 @@
 /* Arc: abre sin conexión y recibe los avisos. */
-const V = 'c1224entreno', SHELL = ['./', 'index.html', 'core.js?v=' + V, 'pages.js?v=' + V, 'panel.js?v=' + V, 'entreno.js?v=' + V, 'app.js?v=' + V, 'nube.js?v=' + V, 'config.js?v=' + V, 'vendor/supabase-2.45.4.js', 'manifest.webmanifest', 'icons/icon-192.png'];
+const V = 'c1224plan', SHELL = ['./', 'index.html', 'core.js?v=' + V, 'pages.js?v=' + V, 'panel.js?v=' + V, 'entreno.js?v=' + V, 'plan.js?v=' + V, 'kms.js?v=' + V, 'app.js?v=' + V, 'nube.js?v=' + V, 'config.js?v=' + V, 'vendor/supabase-2.45.4.js', 'manifest.webmanifest', 'icons/icon-192.png'];
 self.addEventListener('install', e => e.waitUntil(caches.open('arc-' + V).then(c => c.addAll(SHELL)).then(() => self.skipWaiting())));
 self.addEventListener('activate', e => e.waitUntil(caches.keys().then(k => Promise.all(k.filter(x => /^arc-(?!portadas|letras)/.test(x) && x !== 'arc-' + V).map(x => caches.delete(x)))).then(() => self.clients.claim())));
 self.addEventListener('fetch', e => {

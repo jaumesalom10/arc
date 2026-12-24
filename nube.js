@@ -72,9 +72,9 @@ const NUBE = (() => {
   }
 
   /* ---- función del servidor ---- */
-  async function fn(body) {
+  async function fn(body, f = 'arc') {
     const {data: {session}} = await sb.auth.getSession(); if (!session) throw new Error('sesión');
-    const r = await fetch(C.supabaseUrl + '/functions/v1/arc', {method: 'POST', headers: {'Content-Type': 'application/json', apikey: C.supabaseAnonKey, Authorization: 'Bearer ' + session.access_token}, body: JSON.stringify(body)}); const j = await r.json().catch(() => ({})); if (!r.ok) throw new Error(j.error || 'servidor'); return j;
+    const r = await fetch(C.supabaseUrl + '/functions/v1/' + f, {method: 'POST', headers: {'Content-Type': 'application/json', apikey: C.supabaseAnonKey, Authorization: 'Bearer ' + session.access_token}, body: JSON.stringify(body)}); const j = await r.json().catch(() => ({})); if (!r.ok) throw new Error(j.error || 'servidor'); return j;
   }
 
   /* ---- avisos ---- */

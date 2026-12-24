@@ -186,7 +186,7 @@ let AC = {s: 0};
 const acts = () => {
   const s = S.meta.strava, g = S.meta.garmin?.acts ? S.meta.garmin : S.meta.intervals; if (AC.s === s && AC.g === g) return AC.l;
   const l = stravaActs().map(x => ({...x})), T = x => D(x.t.slice(0, 10)).getTime() + mins(x.t.slice(11, 16)) * 6e4, nw = []; let re = 0, lo = 0, n = 0;
-  for (const x of g?.acts || []) { const m = l.find(y => !y.g && Math.abs(T(y) - T(x)) <= 12 * 6e4); if (m) { if (m.e && x.l) { re += m.e; lo += x.l; n++; } Object.assign(m, {...x, ...m, d: m.d || x.d, g: 1}); } else nw.push(x); }
+  for (const x of g?.acts || []) { const m = l.find(y => !y.g && Math.abs(T(y) - T(x)) <= 12 * 6e4); if (m) { if (m.e && x.l) { re += m.e; lo += x.l; n++; } Object.assign(m, {...x, ...m, d: m.d || x.d, g: 1, gid: x.id}); } else nw.push(x); }
   const q = n >= 5 ? re / lo : .45; AC = {s, g, l: [...l, ...nw.map(x => ({...x, g: 1, e: Math.round((x.l || 0) * q)}))].sort((a, b) => b.t.localeCompare(a.t))}; return AC.l;
 };
 const move = d => S.meta.garmin?.days?.[d] || {}, zd = d => S.meta.intervals?.days?.[d] || {};
