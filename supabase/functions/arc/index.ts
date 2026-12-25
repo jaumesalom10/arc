@@ -144,14 +144,23 @@ async function nightly() {
   return sent;
 }
 
-/* ---------- Widgets del iPhone: leen un resumen y marcan tareas hechas con su propio enlace privado ---------- */
+/* ---------- Widgets del iPhone: leen un resumen y marcan tareas y entrenos del plan con su propio enlace privado ---------- */
 const wjson = (o: unknown, status = 200) => new Response(JSON.stringify(o), {status, headers: {'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store'}});
+// Un entreno del plan cuenta como hecho solo si Garmin o Strava tienen uno de su tipo ese día (carrera 20 min, fuerza 8 min).
+const fits = (s: Any, a: Any) => s.k === 'run' ? a.k === 'Run' && a.s >= 1200 : /WeightTraining|HighIntensity|Workout|Crossfit/i.test(a.k || '') && a.s >= 480;
 async function widget(req: Request, t: string) {
   if (!/^[\w-]{30,80}$/.test(t)) return wjson({error: 'no'}, 404);
   const {data: w} = await db.from('arc_private').select('id').like('id', 'widget:%').eq('v->>t', t).maybeSingle(); if (!w) return wjson({error: 'no'}, 404);
   const user = String(w.id).slice(7);
   if (req.method === 'POST') {
-    const q = await req.json().catch(() => ({})) as Any, id = String(q.done || '');
+    const q = await req.json().catch(() => ({})) as Any;
+    if (q.plan) {
+      const key = String(q.plan), p = (await db.from('arc_items').select('body').eq('user_id', user).eq('kind', 'a3:meta').eq('id', 'plan').maybeSingle()).data?.body as Any;
+      if (!/^\d{4}-\d\d-\d\d-\d{1,2}$/.test(key) || !p?.weeks?.find((x: Any) => x.m === key.slice(0, 10))?.s?.[+key.slice(11)]) return wjson({error: 'sesión'}, 404);
+      const ok = {...p.ok}; if (q.undo) delete ok[key]; else ok[key] = true;
+      await put(user, 'meta', 'plan', {...p, ok}); return wjson({ok: true, plan: key, done: !q.undo});
+    }
+    const id = String(q.done || '');
     const {data: r} = await db.from('arc_items').select('body').eq('user_id', user).eq('kind', 'a3:tasks').eq('id', id).maybeSingle(); if (!r) return wjson({error: 'tarea'}, 404);
     const b = r.body as Any; if (b.rep?.length) return wjson({error: 'repetida'}, 400);
     await put(user, 'tasks', id, {...b, done: !q.undo, at: Date.now()}); return wjson({ok: true, id, done: !q.undo});
@@ -165,7 +174,13 @@ async function widget(req: Request, t: string) {
     .filter((a: Any) => typeof a?.t === 'string' && a.t >= add(today, -21) && a.s > 0)
     .filter((a: Any) => { const k = a.t.slice(0, 16); if (seen.has(k)) return false; seen.add(k); return true; })
     .sort((a: Any, b: Any) => b.t.localeCompare(a.t)).slice(0, 40).map((a: Any) => ({t: a.t, k: a.k, s: a.s, d: a.d || 0}));
-  return wjson({today, hora, tz, tasks, goals, acts});
+  const p = d.meta.plan as Any, plan: Any[] = [];
+  for (const wk of p?.weeks || []) (wk.s || []).forEach((s: Any, i: number) => {
+    const key = wk.m + '-' + i, date = p.mv?.[key] || add(wk.m, s.d); if (date < add(today, -1) || date > add(today, 7)) return;
+    plan.push({key, n: String(s.n || 'Entreno'), k: s.k === 'gym' ? 'gym' : 'run', km: s.km || null, min: s.min || null, date, done: !!p.ok?.[key], auto: acts.some((a: Any) => a.t.slice(0, 10) === date && fits(s, a))});
+  });
+  plan.sort((a, b) => a.date.localeCompare(b.date));
+  return wjson({today, hora, tz, tasks, goals, acts, plan: plan.slice(0, 20)});
 }
 
 Deno.serve(async req => {
