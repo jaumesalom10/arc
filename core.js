@@ -184,12 +184,15 @@ const stravaActs = () => S.meta.strava?.acts || [];
 // Garmin manda en lo físico y Zepp (por Intervals) en el descanso. Si el mismo entreno está en dos sitios, se junta por la hora de inicio.
 let AC = {s: 0};
 const acts = () => {
-  const s = S.meta.strava, g = S.meta.garmin?.acts ? S.meta.garmin : S.meta.intervals; if (AC.s === s && AC.g === g) return AC.l;
+  const s = S.meta.strava, g = S.meta.garmin?.acts ? S.meta.garmin : S.meta.intervals, p = S.meta.garmin?.acts && S.meta.historia; if (AC.s === s && AC.g === g && AC.p === p) return AC.l;
   const l = stravaActs().map(x => ({...x})), T = x => D(x.t.slice(0, 10)).getTime() + mins(x.t.slice(11, 16)) * 6e4, nw = []; let re = 0, lo = 0, n = 0;
-  for (const x of g?.acts || []) { const m = l.find(y => !y.g && Math.abs(T(y) - T(x)) <= 12 * 6e4); if (m) { if (m.e && x.l) { re += m.e; lo += x.l; n++; } Object.assign(m, {...x, ...m, d: m.d || x.d, g: 1, gid: x.id}); } else nw.push(x); }
-  const q = n >= 5 ? re / lo : .45; AC = {s, g, l: [...l, ...nw.map(x => ({...x, g: 1, e: Math.round((x.l || 0) * q)}))].sort((a, b) => b.t.localeCompare(a.t))}; return AC.l;
+  for (const x of [...(g?.acts || []), ...(p?.acts || []).filter(x => !g.acts.some(y => y.id === x.id))]) { const m = l.find(y => !y.g && Math.abs(T(y) - T(x)) <= 12 * 6e4); if (m) { if (m.e && x.l) { re += m.e; lo += x.l; n++; } Object.assign(m, {...x, ...m, d: m.d || x.d, g: 1, gid: x.id}); } else nw.push(x); }
+  const q = n >= 5 ? re / lo : .45; AC = {s, g, p, l: [...l, ...nw.map(x => ({...x, g: 1, e: Math.round((x.l || 0) * q)}))].sort((a, b) => b.t.localeCompare(a.t))}; return AC.l;
 };
-const move = d => S.meta.garmin?.days?.[d] || {}, zd = d => S.meta.intervals?.days?.[d] || {};
+// Lo anterior a conectar Garmin llega compactado en meta/historia (función arc-carrera): cada día, una lista en este orden.
+const HC = ['h', 'n', 'prof', 'rem', 'bed', 'up', 'vfc', 'fc', 'es', 'bb', 'pasos', 'mod', 'vig', 'kcal'];
+const pasado = d => { const l = S.meta.historia?.d?.[d]; return l ? Object.fromEntries(HC.map((k, i) => [k, l[i]]).filter(([, v]) => v != null)) : {}; };
+const move = d => S.meta.garmin?.days?.[d] || pasado(d), zd = d => S.meta.intervals?.days?.[d] || {};
 const from = k => [0,1,2,3,4,5,6,7,8,9,10,11,12,13].filter(i => zd(add(today(), -i))[k] != null).length >= 3 || !S.meta.garmin ? zd : move;
 const rest = d => ({h: zd(d).h ?? move(d).h, n: zd(d).h ? zd(d).n : move(d).n, src: zd(d).h ? 'Zepp' : move(d).h ? 'Garmin' : '', vfc: from('vfc')(d).vfc, fc: from('fc')(d).fc, bb: move(d).bb, prof: zd(d).h ? null : move(d).prof, rem: zd(d).h ? null : move(d).rem});
 const actsOn = d => acts().filter(a => a.t.slice(0, 10) === d);

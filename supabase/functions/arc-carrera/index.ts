@@ -1,8 +1,10 @@
 // Arc: análisis de cada carrera, aparte de la función `arc` para no tocar avisos, calendario ni widgets.
 // Baja de Garmin el archivo original de las carreras nuevas, lo resume (fit.js) y lo guarda en a3:meta/ritmo.
+// También completa el pasado hasta 400 días, con VO2 máx y peso (historia.js), en a3:meta/historia.
 // Comprueba ella misma quién llama: la app, con la sesión de la persona, o el reloj de la base de datos, con su secreto.
 import { createClient } from 'npm:@supabase/supabase-js@2.45.4';
 import { leerFit, resumir, unzip } from './fit.js';
+import { add, leerActs, leerDias, leerPeso, leerVo } from './historia.js';
 
 const SITE = 'https://jaumesalom10.github.io', GARMIN = 'https://personal.connectapi.garmin.com';
 const db = createClient(Deno.env.get('SUPABASE_URL')!, Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!, {auth: {persistSession: false}});
@@ -24,12 +26,25 @@ async function pase(user: string, v: Any) {
   await db.from('arc_private').upsert({id: 'con:garmin:' + user, v: {...v, tok, exp: exp || Date.now() + 72e6}}); return tok;
 }
 
+const guardar = (user: string, id: string, body: Any) => db.from('arc_items').upsert({user_id: user, kind: 'a3:meta', id, body, updated_at: new Date().toISOString()});
+
+// El pasado se baja una vez; el VO2 máx y el peso, una vez al día.
+async function historia(user: string, v: Any, G: Any) {
+  const old = await meta(user, 'historia') || {}; if (!G?.days || old.at && Date.now() - old.at < 72e6) return old;
+  const hoy = new Date().toISOString().slice(0, 10), ini = add(hoy, -400), d0 = Object.keys(G.days).sort()[0], h = {Authorization: 'Bearer ' + await pase(user, v), Accept: 'application/json'}; let fallos = 0;
+  const get = async (p: string) => { try { const r = await ask(GARMIN + p, h); if (!r.ok) { await r.body?.cancel(); throw new Error('estado ' + r.status); } return JSON.parse(await r.text() || 'null'); } catch (e) { fallos++; console.warn('historia', p.split('?')[0].slice(0, 50), e instanceof Error ? e.message : ''); return null; } };
+  const vo = await get(`/metrics-service/metrics/maxmet/daily/${add(hoy, -365)}/${hoy}`), kg = await get(`/weight-service/weight/range/${add(hoy, -365)}/${hoy}`); let {d, acts, lleno} = old; const antes = fallos;
+  if (!lleno) { const t0 = G.acts?.at(-1)?.t?.slice(0, 10) || d0; d = await leerDias(get, ini, add(d0, -1)); acts = t0 > ini ? (await leerActs(get, ini, t0)).filter(a => !G.acts.some((b: Any) => b.id === a.id)) : []; lleno = fallos === antes; }
+  const n = {d: d || {}, acts: acts || [], vo: {...old.vo, ...leerVo(vo)}, kg: {...old.kg, ...leerPeso(kg)}, lleno: !!lleno, at: Date.now()}; await guardar(user, 'historia', n); return n;
+}
+
 async function leer(user: string) {
   const v = await priv('con:garmin:' + user); if (!v?.key) return {error: 'sin garmin'};
-  const old = await meta(user, 'ritmo') || {}, runs = ((await meta(user, 'garmin'))?.acts || []).filter((a: Any) => /Run/.test(a.k) && a.d >= 1 && /^g\d+$/.test(a.id)).slice(0, 40) as Any[];
+  const G = await meta(user, 'garmin'), H = await historia(user, v, G).catch(e => { console.warn('historia', e?.message); return {} as Any; }), hist = {dias: Object.keys(H.d || {}).length, entrenos: H.acts?.length || 0, vo2: Object.keys(H.vo || {}).length, peso: Object.keys(H.kg || {}).length, lleno: !!H.lleno};
+  const old = await meta(user, 'ritmo') || {}, runs = [...(G?.acts || []), ...(H.acts || [])].filter((a: Any) => /Run/.test(a.k) && a.d >= 1 && /^g\d+$/.test(a.id)).slice(0, 120) as Any[];
   // Tres intentos por carrera: un archivo que no se deja leer no se pide para siempre.
   const r: Any = Object.fromEntries(Object.entries(old.r || {}).filter(([id]) => runs.some(a => a.id === id))), x: Any = {...old.x}, todo = runs.filter(a => !r[a.id] && (x[a.id] || 0) < 3).slice(0, 8), zonas = !old.zAt || Date.now() - old.zAt > 6048e5;
-  if (!todo.length && !zonas) return {nuevas: 0, total: Object.keys(r).length};
+  if (!todo.length && !zonas) return {nuevas: 0, total: Object.keys(r).length, hist};
   const h = {Authorization: 'Bearer ' + await pase(user, v), Accept: '*/*'}; let nuevas = 0, z = old.z, zAt = old.zAt;
   if (zonas) try { const q = await ask(GARMIN + '/biometric-service/heartRateZones/v2?generateDefaults=true', h); if (!q.ok) throw new Error('zonas ' + q.status); const l = await q.json() as Any[], s = l.find(k => k.sport === 'RUNNING') || l.find(k => k.sport === 'DEFAULT') || l[0], f = [1, 2, 3, 4, 5].map(i => s?.[`zone${i}Floor`]); if (f.every(n => n > 0)) z = {f, m: s.maxHeartRateUsed || null}; zAt = Date.now(); } catch (e) { console.warn(e instanceof Error ? e.message : ''); }
   for (const a of todo) try {
@@ -39,8 +54,8 @@ async function leer(user: string) {
   } catch (e) { x[a.id] = (x[a.id] || 0) + 1; console.warn('carrera', e instanceof Error ? e.message : ''); }
   // La curva solo se guarda en las 15 últimas; los parciales, en todas.
   runs.slice(15).forEach(a => { if (r[a.id]) delete r[a.id].g; });
-  await db.from('arc_items').upsert({user_id: user, kind: 'a3:meta', id: 'ritmo', body: {r, x, z: z || null, zAt: zAt || null, at: Date.now()}, updated_at: new Date().toISOString()});
-  return {nuevas, total: Object.keys(r).length, quedan: todo.length - nuevas, zonas: !!z};
+  await guardar(user, 'ritmo', {r, x, z: z || null, zAt: zAt || null, at: Date.now()});
+  return {nuevas, total: Object.keys(r).length, quedan: todo.length - nuevas, zonas: !!z, hist};
 }
 
 Deno.serve(async req => {

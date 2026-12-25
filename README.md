@@ -9,12 +9,12 @@ Planificador personal: un General en mosaico y una página para cada parte del d
 
 | Archivo | Qué es |
 |---|---|
-| `index.html`, `core.js`, `pages.js`, `panel.js`, `entreno.js`, `plan.js`, `kms.js`, `app.js` | La app. `plan.js` es la pestaña Plan y las cargas; `kms.js`, el análisis de cada carrera |
+| `index.html`, `core.js`, `pages.js`, `panel.js`, `entreno.js`, `plan.js`, `kms.js`, `graf.js`, `analisis.js`, `forma.js`, `app.js` | La app. `plan.js` es la pestaña Plan y las cargas; `kms.js`, el análisis de cada carrera; `graf.js`, las gráficas; `analisis.js`, la estadística, las relaciones y las conclusiones de Entrenos; `forma.js`, el tablero, la forma y la comparación con la otra maratón |
 | `nube.js` | Sesión, sincronización, cola sin conexión, Reading Arc y avisos |
 | `sw.js` | Apertura sin conexión y recepción de avisos |
 | `config.js` | Direcciones y claves públicas de Supabase |
 | `supabase/functions/arc/` | Función del servidor. Se despliega con `verify_jwt` desactivado porque comprueba ella misma quién llama |
-| `supabase/functions/arc-carrera/` | Lee de Garmin cada carrera nueva y la resume por kilómetro en `a3:meta/ritmo`. No lee ni guarda la posición GPS. También sin `verify_jwt`, por lo mismo |
+| `supabase/functions/arc-carrera/` | Lee de Garmin cada carrera nueva y la resume por kilómetro en `a3:meta/ritmo`. También completa el pasado hasta 400 días, con VO₂ máx y peso, en `a3:meta/historia`. No lee ni guarda la posición GPS. También sin `verify_jwt`, por lo mismo |
 | `schema.sql` | Tablas, reglas y reloj |
 
 La versión anterior está en la rama `arc-anterior`.
