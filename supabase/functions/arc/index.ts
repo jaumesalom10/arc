@@ -121,22 +121,22 @@ async function background() {
 }
 const zone = (z: unknown) => { try { new Intl.DateTimeFormat('es', {timeZone: String(z)}); return z ? String(z) : 'Europe/Madrid'; } catch { return 'Europe/Madrid'; } };
 
-// Revisión semanal: domingo a las 19:00 (hora de la persona), un aviso que abre Objetivos.
+// Revisión semanal: domingo a las 19:00 (hora de la persona), un aviso con cómo ha ido y que abre las tres prioridades.
 async function sunday(user: string, tz: string) {
   const [d, h] = local(new Date(), tz); if (dow(d) !== 6 || h < '19:00' || h > '20:30') return 0;
   const id = 'revision:' + user; if ((await priv(id))?.d === d) return 0;
   await db.from('arc_private').upsert({id, v: {d}});
-  const g = Object.values((await rows(user, ['goals'])).goals).filter((x: Any) => !x.done && x.min) as Any[], m = mon(d);
+  const all = await rows(user, ['goals', 'reviews']), g = Object.values(all.goals).filter((x: Any) => !x.done && x.min) as Any[], m = mon(d), pr = (k: string) => ((all.reviews[k]?.pr || []) as Any[]).filter(x => x?.t);
   if (!g.length) return 0;
-  const low = g.filter(x => x.wk?.[add(m, -7)] === false), body = [`¿Has cumplido el mínimo esta semana? Marca tus ${g.length} objetivos en Arc.`, ...(low.length ? [`La semana pasada quedaste por debajo en: ${low.map(x => x.name).slice(0, 3).join('; ')}.`] : [])].join('\n');
-  const p = await push(user, {title: 'Revisión del domingo', body, url: APP + '#objetivos'}); if (!p.ok && p.fail.length) await db.from('arc_private').upsert({id, v: {d: '', fail: p.fail}});
+  const low = g.filter(x => x.wk?.[add(m, -7)] === false), P = pr(m), body = [`Esta semana: ${g.filter(x => x.wk?.[m] === true).length} de ${g.length} mínimos marcados en Arc${P.length ? ` y ${P.filter(x => x.ok).length} de ${P.length} prioridades` : ''}.`, pr(add(d, 1)).length ? 'Las prioridades de la semana que viene ya están puestas.' : 'Elige las tres prioridades de la semana que viene.', ...(low.length ? [`La semana pasada quedaste por debajo en: ${low.map(x => x.name).slice(0, 3).join('; ')}.`] : [])].join('\n');
+  const p = await push(user, {title: 'Revisión del domingo', body, url: APP + '#prioridades'}); if (!p.ok && p.fail.length) await db.from('arc_private').upsert({id, v: {d: '', fail: p.fail}});
   return p.ok ? 1 : 0;
 }
-// Aviso de la mañana: espera a que el reloj mande la noche, hasta tres horas. Mientras, pregunta a Garmin cada 20 minutos.
+// Aviso de la mañana: espera la noche del Amazfit una hora y luego vale la del Garmin, hasta tres horas. Mientras, pregunta cada 20 minutos.
 async function early(user: string, a: Any, tz: string) {
   if (!a.on || a.man === false) return 0; const [d, h] = local(new Date(), tz), m = (x: string) => +x.slice(0, 2) * 60 + +x.slice(3), late = m(h) - m(/^\d\d:\d\d$/.test(a.m || '') ? a.m : '08:00'); if (late < 0 || late > 240) return 0;
   const id = 'manana:' + user; if ((await priv(id))?.d === d) return 0;
-  const has = async () => { const x = (await rows(user, ['meta'])).meta; return !(x.garmin || x.intervals) || !!night(x, d)(d).h; };
+  const has = async () => { const x = (await rows(user, ['meta'])).meta; return !(x.garmin || x.intervals) || !!x.intervals?.days?.[d]?.h || ((!x.intervals || late >= 60) && !!night(x, d)(d).h); };
   if (late < 180 && !(await has())) { await syncAll(user, tz, 12e5, ['garmin', 'intervals']); if (!(await has())) return 0; }
   await db.from('arc_private').upsert({id, v: {d}});
   const p = await push(user, await plan(user, tz, true, true)); if (!p.ok && p.fail.length) await db.from('arc_private').upsert({id, v: {d: '', fail: p.fail}});

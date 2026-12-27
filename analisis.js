@@ -1,6 +1,6 @@
 'use strict';
 /* ---------- Análisis: qué se relaciona con qué en tus datos, y qué hacer con ello ----------
-   Todo sale de una sola fuente, el reloj Garmin, para no mezclar aparatos. Las relaciones están escogidas de antemano, no buscadas:
+   Sueño, VFC y pulso en reposo salen del Amazfit y el resto del Garmin. Lo anterior al Amazfit es del Garmin, corregido (noc en core.js). Las relaciones están escogidas de antemano, no buscadas:
    se quita la tendencia de cada mes, se corrige por días seguidos parecidos y por probar varias a la vez, y se dice cuándo no hay nada. */
 const prom = l => l.length ? l.reduce((a, x) => a + x, 0) / l.length : null;
 const cuantil = (l, q) => { const s = [...l].sort((a, b) => a - b), i = (s.length - 1) * q, k = Math.floor(i); return s.length ? s[k] + (s[Math.min(k + 1, s.length - 1)] - s[k]) * (i - k) : null; };
@@ -13,12 +13,12 @@ const carga = a => a.l || Math.round((a.e || 0) / .45);
 /* ---- Los datos, día a día, en listas del mismo largo ---- */
 let BS = {};
 function base() {
-  const A = acts(), g = S.meta.garmin, p = S.meta.historia, r = S.meta.ritmo, t = today(); if (BS.A === A && BS.g === g && BS.p === p && BS.r === r && BS.t === t && BS.y === S.days && BS.k === S.tasks && BS.ra === S.ra) return BS;
+  const A = acts(), g = S.meta.garmin, p = S.meta.historia, z = S.meta.intervals, r = S.meta.ritmo, t = today(); if (BS.A === A && BS.z === z && BS.g === g && BS.p === p && BS.r === r && BS.t === t && BS.y === S.days && BS.k === S.tasks && BS.ra === S.ra) return BS;
   const d0 = [Object.keys(p?.d || {}).sort()[0], Object.keys(g?.days || {}).sort()[0], A.at(-1)?.t.slice(0, 10)].filter(Boolean).sort()[0] || t, xs = []; for (let d = d0; d <= t && xs.length < 800; d = add(d, 1)) xs.push(d);
   const M = xs.map(move), C = {}, K = {}, last = xs.length - 1, dia = f => M.map((m, i) => i === last ? null : m[f] ?? null); A.forEach(a => { const d = a.t.slice(0, 10); C[d] = (C[d] || 0) + carga(a); if (cuenta(a)) K[d] = (K[d] || 0) + 1; });
   const ef = {}; aPulso().forEach(x => { ef[x.t] = x.v; });
-  const v = {h: M.map(m => m.h ?? null), bed: M.map(m => m.bed ? noche(m.bed) : null), up: M.map(m => m.up ? mins(m.up) : null), prof: M.map(m => m.prof ?? null), rem: M.map(m => m.rem ?? null), n: M.map(m => m.n ?? null), vfc: M.map(m => m.vfc ?? null), fc: M.map(m => m.fc ?? null), es: dia('es'), pasos: dia('pasos'), kcal: dia('kcal'), load: xs.map((d, i) => i === last ? null : C[d] || 0), tr: xs.map((d, i) => i === last ? null : K[d] ? 1 : 0), ef: xs.map(d => ef[d] ?? null), hoo: xs.map(d => hooper(d)), ...propias(xs)};
-  return BS = {A, g, p, r, t, y: S.days, k: S.tasks, ra: S.ra, xs, v, C, K, dt: {}, ix: Object.fromEntries(xs.map((d, i) => [d, i])), nn: v.h.filter(x => x != null).length};
+  const v = {h: xs.map(d => noc('h', d)), bed: M.map(m => m.bed ? noche(m.bed) : null), up: M.map(m => m.up ? mins(m.up) : null), prof: M.map(m => m.prof ?? null), rem: M.map(m => m.rem ?? null), n: xs.map(d => noc('n', d)), vfc: xs.map(d => noc('vfc', d)), fc: xs.map(d => noc('fc', d)), es: dia('es'), pasos: dia('pasos'), kcal: dia('kcal'), load: xs.map((d, i) => i === last ? null : C[d] || 0), tr: xs.map((d, i) => i === last ? null : K[d] ? 1 : 0), ef: xs.map(d => ef[d] ?? null), hoo: xs.map(d => hooper(d)), ...propias(xs)};
+  return BS = {A, g, p, z, r, t, y: S.days, k: S.tasks, ra: S.ra, xs, v, C, K, dt: {}, ix: Object.fromEntries(xs.map((d, i) => [d, i])), nn: v.h.filter(x => x != null).length};
 }
 // Lo que apuntas en Arc y en Reading Arc, desde el primer día que lo usaste. Hoy no cuenta: está a medias.
 function propias(xs) { const H = hechas(), n = xs.length - 1, s = f => { const i0 = xs.findIndex(d => f(d) > 0); return xs.map((d, i) => i0 < 0 || i < i0 || i === n ? null : f(d) || 0); }; return {tar: s(d => H[d]), pag: s(pagesOn), foc: s(d => day(d).focus)}; }
@@ -31,6 +31,7 @@ function pearson(a, b) { const x = prom(a), y = prom(b); let p = 0, q = 0, r = 0
 const erfc = x => { const t = 1 / (1 + .3275911 * x); return t * (.254829592 + t * (-.284496736 + t * (1.421413741 + t * (-1.453152027 + t * 1.061405429)))) * Math.exp(-x * x); };
 // Diferencia de cada día con lo que era normal en su mes (dos semanas antes y dos después).
 const sinTendencia = v => v.map((y, i) => { if (y == null) return null; const l = v.slice(Math.max(0, i - 14), i + 15).filter(x => x != null); return l.length >= 8 ? y - prom(l) : null; });
+const fuenteTxt = () => { const l = Object.keys(S.meta.intervals?.days || {}).filter(d => zd(d).vfc != null || zd(d).h != null).sort(); return l.length ? `Las horas de sueño, su nota, la VFC y el pulso en reposo son del Amazfit desde el ${fd(l[0])}. Lo anterior y las noches que le falten son del Garmin, corregidas con la diferencia que suele haber entre los dos relojes. La hora de acostarte, las fases del sueño y el estrés solo los da el Garmin.` : 'El sueño, la VFC y el pulso son los de tu Garmin.'; };
 const plano = (B, k) => B.dt[k] || (B.dt[k] = VAR[k].raro ? B.v[k] : sinTendencia(B.v[k]));
 function pares(x, y, lag, desde = 0) { const P = []; for (let i = desde; i < x.length; i++) { const b = y[i + lag]; if (x[i] != null && b != null) P.push([x[i], b, i]); } return P; }
 /** r de Spearman con su margen. La muestra útil baja si los días seguidos se parecen entre sí. */
@@ -131,7 +132,7 @@ function rachaSem() { const B = base(), m0 = mon(B.t), W = []; for (let m = add(
 function conclusiones() {
   const B = base(); if (B.Z) return B.Z; const Z = [], put = (g, w, t, x, h, go) => Z.push({g, w, t, x, h, go}); if (B.nn < 20) return B.Z = [];
   const v = normal('vfc'), f = normal('fc'), bd = normal('bed'), I = IND;
-  if (v.viejo) put(3, 1, `Sin datos de recuperación desde hace ${v.viejo} días`, 'El reloj no ha mandado noches nuevas.', 'Póntelo para dormir y abre Garmin Connect para que sincronice.', 'ind:vfc');
+  if (v.viejo) put(3, 1, `Sin datos de recuperación desde hace ${v.viejo} días`, 'El reloj no ha mandado noches nuevas.', 'Póntelo para dormir y abre su aplicación para que sincronice.', 'ind:vfc');
   else if (v.b && v.lado < 0) put(2, 10, `Tu cuerpo lleva ${plural(v.dias, 'día', 'días')} recuperando peor de lo normal`, `La VFC va por ${I.vfc.f(v.u)} de media, cuando lo tuyo es ${num(v.b[0], 0)} a ${num(v.b[1], 0)}.${f.lado > 0 ? ` El pulso en reposo lo confirma: ${I.fc.f(f.u)}, y lo tuyo es ${num(f.b[0], 0)} a ${num(f.b[1], 0)}.` : ''}`, `Suele venir de dormir poco o a deshoras, estrés, alcohol o un virus. ${bd.lado > 0 ? 'Lo que más se ha movido es la hora de acostarte, así que empieza por ahí. ' : ''}Mientras siga así, rodajes suaves y fuerza sin llegar al fallo. Si te notas mal o no remonta en un par de semanas, coméntalo con un médico.`, 'ind:vfc');
   else if (v.b && v.lado > 0) put(0, 6, 'Estás recuperando mejor que casi todo el año', `VFC de ${I.vfc.f(v.u)} de media en 7 noches; lo tuyo es ${num(v.b[0], 0)} a ${num(v.b[1], 0)}.`, 'Buen momento para las sesiones fuertes del plan.', 'ind:vfc');
   else if (v.b) put(0, 2, 'Tu recuperación está en tu normal', `VFC de ${I.vfc.f(v.u)} y pulso en reposo de ${I.fc.f(f.u)}.`, 'Sigue el plan como está.', 'ind:vfc');
@@ -175,5 +176,5 @@ function explorCard() {
 const B0 = i => base().xs[i];
 function viewAnalisis() {
   const B = base(); if (B.nn < 20) return card('Análisis', '', '<p>Hacen falta unas semanas de reloj para sacar conclusiones. Cuando haya al menos 20 noches, aparecerán aquí.</p>');
-  return `${concluCard()}<div class="duo mt"><div>${relCard()}</div><div>${impactoCard()}${recupCard()}${constCard()}${explorCard()}</div></div><p class="mut sm mt">Hecho con ${B.nn} noches y ${B.v.load.filter(Boolean).length} días de entreno desde el ${fd(B.xs[0])} de ${B.xs[0].slice(0, 4)}. El sueño, la VFC y el pulso son los de tu Garmin. Orienta, no es un consejo médico.</p>`;
+  return `${concluCard()}<div class="duo mt"><div>${relCard()}</div><div>${impactoCard()}${recupCard()}${constCard()}${explorCard()}</div></div><p class="mut sm mt">Hecho con ${B.nn} noches y ${B.v.load.filter(Boolean).length} días de entreno desde el ${fd(B.xs[0])} de ${B.xs[0].slice(0, 4)}. ${fuenteTxt()} Orienta, no es un consejo médico.</p>`;
 }

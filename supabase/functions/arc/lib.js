@@ -80,8 +80,10 @@ const HC = ['h', 'n', 'prof', 'rem', 'bed', 'up', 'vfc', 'fc'];
 /** Noche de un día: sueño, VFC y pulso, con el mismo criterio que «Cómo llegas hoy» en la app. */
 export function night(meta, today) {
   const g = meta.garmin?.days, h = meta.historia?.d, z = meta.intervals?.days || {}, mv = d => g?.[d] || (h?.[d] ? Object.fromEntries(HC.map((k, i) => [k, h[d][i]]).filter(x => x[1] != null)) : {}), zd = d => z[d] || {};
-  const src = k => !meta.garmin || Array.from({length: 14}, (_, i) => zd(add(today, -i))[k]).filter(x => x != null).length >= 3 ? zd : mv, sv = src('vfc'), sf = src('fc');
-  return d => ({h: zd(d).h ?? mv(d).h ?? null, vfc: sv(d).vfc ?? null, fc: sf(d).fc ?? null});
+  // El Amazfit manda; lo que le falta sale del Garmin, corregido con la mediana de la diferencia entre los dos (14 noches en común).
+  const dif = k => { const l = Object.keys(z).filter(d => z[d][k] != null && mv(d)[k] != null).map(d => z[d][k] - mv(d)[k]).sort((a, b) => a - b), n = l.length; return !Object.values(z).some(x => x[k] != null) ? 0 : n < 14 ? null : (l[(n - 1) >> 1] + l[n >> 1]) / 2; }, aj = {vfc: dif('vfc'), fc: dif('fc')};
+  const v = (k, d) => zd(d)[k] ?? (mv(d)[k] == null || aj[k] == null ? null : mv(d)[k] + aj[k]);
+  return d => ({h: zd(d).h ?? mv(d).h ?? null, vfc: v('vfc', d), fc: v('fc', d), dos: zd(d).h && mv(d).h && Math.abs(zd(d).h - mv(d).h) > 1.5 ? [zd(d).h, mv(d).h] : null});
 }
 export function recovery(data, today) {
   const f = night(data.meta || {}, today), r = f(today); if (!r.h && !r.vfc && !r.fc) return null;
@@ -89,9 +91,9 @@ export function recovery(data, today) {
   // Una mala racha engaña a la media del mes: también se mira tu normal del último año.
   const racha = (k, s) => { const w = i => { const l = Array.from({length: 7}, (_, j) => f(add(today, -i - j))[k]).filter(x => x != null); return l.length >= 3 ? avg(l) : null; }, y = Array.from({length: 365}, (_, i) => w(i + 28)).filter(x => x != null).sort((a, b) => a - b); if (y.length < 20) return false; const c = y[Math.round((y.length - 1) * (s < 0 ? .1 : .9))]; return [0, 1, 2, 3, 4].every(i => { const x = w(i); return x != null && (s < 0 ? x < c : x > c); }); };
   const mv = m28('vfc'), mf = m28('fc'), a = r.vfc && mv ? r.vfc / mv : null, b = r.fc && mf ? r.fc - mf : null, rv = racha('vfc', -1), rf = racha('fc', 1);
-  const pv = a == null ? 0 : a < .85 ? 2 : a < .93 ? 1 : rv ? 1 : 0, pf = b == null ? 0 : b >= 6 ? 2 : b >= 3 ? 1 : rf ? 1 : 0, ps = !r.h ? 0 : r.h < 6 ? 2 : r.h < 7 ? 1 : 0, p = pv + pf + ps - (rv && rf && pv && pf ? 1 : 0), g = p >= 4 ? 2 : p >= 2 ? 1 : 0;
+  const pv = a == null ? 0 : a < .85 ? 2 : a < .93 ? 1 : rv ? 1 : 0, pf = b == null ? 0 : b >= 6 ? 2 : b >= 3 ? 1 : rf ? 1 : 0, ps = !r.h ? 0 : r.dos ? 1 : r.h < 6 ? 2 : r.h < 7 ? 1 : 0, p = pv + pf + ps - (rv && rf && pv && pf ? 1 : 0), g = p >= 4 ? 2 : p >= 2 ? 1 : 0;
   const why = [pv && 'variabilidad baja', pf && 'pulso alto'].filter(Boolean), sin = a == null && b == null;
-  const sleep = r.h ? `Has dormido ${hm(r.h * 60)}${ps === 2 ? ', poco' : ps ? ', algo corto' : ', bien'}.` : '', w = why.length ? ` (${why.join(', ')})` : '';
+  const sleep = r.dos ? `Sueño: ${hm(r.dos[0] * 60)} según el Amazfit y ${hm(r.dos[1] * 60)} según el Garmin.` : r.h ? `Has dormido ${hm(r.h * 60)}${ps === 2 ? ', poco' : ps ? ', algo corto' : ', bien'}.` : '', w = why.length ? ` (${why.join(', ')})` : '';
   return {g, h: r.h, text: [sleep, sin ? '' : ['Te estás recuperando bien.', `Recuperación justa${w}: entrena sin apretar.`, `Recuperación floja${w}: hoy, suave o descanso.`][g]].filter(Boolean).join(' ')};
 }
 /** Último día con algo apuntado o entrenado. La lectura llega por meta/pulso, que escribe la app. */
@@ -123,7 +125,7 @@ export function morning(data, today) {
   if (late.length) body.push(`${late.length} ${late.length === 1 ? 'atrasada' : 'atrasadas'}: ${(late.find(t => t.top) || late[0]).text}`);
   const due = Object.values(data.goals || {}).flatMap(g => [...(g.done ? [] : [{t: g.name, d: g.due}]), ...(g.steps || []).filter(s => !s.ok).map(s => ({t: s.t, d: s.due}))]).filter(x => x.d && x.d >= today && x.d <= add(today, 2) && !mine.some(t => t.text === x.t)); due.slice(0, 2).forEach(x => body.push(`Vence ${x.d === today ? 'hoy' : 'el ' + DL[dow(x.d)]}: ${x.t}`));
   const f = short(data, today, today); if (f >= 10) body.push(`Ojo: no te cabe todo, te faltan ${hm(f)}.`);
-  body.push(rec?.text || 'El Garmin aún no ha mandado tu noche.'); if (n1) body.push('Ya tienes el resumen del mes pasado en el General.');
+  body.push(rec?.text || 'El reloj aún no ha mandado tu noche.'); if (n1) body.push('Ya tienes el resumen del mes pasado en el General.');
   return {title: n ? `${dayName(today)}: ${n} ${n === 1 ? 'cosa' : 'cosas'}` : `${dayName(today)}: día libre`, body: body.join('\n'), url: '#general'};
 }
 export function closing(data, today) {

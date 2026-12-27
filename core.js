@@ -193,8 +193,16 @@ const acts = () => {
 const HC = ['h', 'n', 'prof', 'rem', 'bed', 'up', 'vfc', 'fc', 'es', 'bb', 'pasos', 'mod', 'vig', 'kcal'];
 const pasado = d => { const l = S.meta.historia?.d?.[d]; return l ? Object.fromEntries(HC.map((k, i) => [k, l[i]]).filter(([, v]) => v != null)) : {}; };
 const move = d => S.meta.garmin?.days?.[d] || pasado(d), zd = d => S.meta.intervals?.days?.[d] || {};
-const from = k => [0,1,2,3,4,5,6,7,8,9,10,11,12,13].filter(i => zd(add(today(), -i))[k] != null).length >= 3 || !S.meta.garmin ? zd : move;
-const rest = d => ({h: zd(d).h ?? move(d).h, n: zd(d).h ? zd(d).n : move(d).n, src: zd(d).h ? 'Zepp' : move(d).h ? 'Garmin' : '', vfc: from('vfc')(d).vfc, fc: from('fc')(d).fc, bb: move(d).bb, prof: zd(d).h ? null : move(d).prof, rem: zd(d).h ? null : move(d).rem});
+// Sueño, VFC y pulso en reposo son del Amazfit (Zepp); lo demás, del Garmin. Los relojes no miden igual: las noches que faltan
+// salen del Garmin corregidas con la diferencia típica entre los dos (mediana de las noches en común, al menos 14). Las horas no se corrigen.
+let AJ = {v: {}};
+function ajuste(k) {
+  const z = S.meta.intervals, g = S.meta.garmin, p = S.meta.historia; if (AJ.z !== z || AJ.g !== g || AJ.p !== p) AJ = {z, g, p, v: {}}; if (k in AJ.v) return AJ.v[k];
+  const l = Object.keys(z?.days || {}).filter(d => z.days[d][k] != null && move(d)[k] != null).map(d => z.days[d][k] - move(d)[k]).sort((a, b) => a - b), n = l.length;
+  return AJ.v[k] = k === 'h' || !Object.values(z?.days || {}).some(x => x[k] != null) ? 0 : n < 14 ? null : (l[(n - 1) >> 1] + l[n >> 1]) / 2;
+}
+const noc = (k, d) => { const a = zd(d)[k]; if (a != null) return a; const b = move(d)[k], x = ajuste(k); return b == null || x == null ? null : b + x; };
+const rest = d => ({h: noc('h', d), n: noc('n', d), src: zd(d).h ? 'Amazfit' : move(d).h ? 'Garmin' : '', vfc: noc('vfc', d), fc: noc('fc', d), bb: move(d).bb, prof: zd(d).h ? null : move(d).prof, rem: zd(d).h ? null : move(d).rem});
 const actsOn = d => acts().filter(a => a.t.slice(0, 10) === d);
 const marked = (h, d) => h.auto && actsOn(d).length ? true : !!day(d).h?.[h.id];
 const inWeek = (h, m) => [0,1,2,3,4,5,6].filter(i => marked(h, add(m, i))).length;

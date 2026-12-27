@@ -24,7 +24,7 @@ const IND = {
   forma: {n: 'Forma', k: 'F', f: v => num(v, 0), d: v => num(Math.abs(v), 0), bien: 1, x: 'La media de carga de tus últimos 42 días. Sube despacio, entrenando semanas seguidas. Garmin puntúa poco la fuerza, así que habla sobre todo de correr.'},
   vfc: {n: 'VFC, 7 noches', k: 'vfc', f: v => `${num(v, 0)}\u00a0ms`, d: v => `${num(Math.abs(v), 0)}\u00a0ms`, bien: 1, x: 'Lo que varía el tiempo entre latidos mientras duermes. Más alta suele ser más recuperado. Importa la media de la semana frente a tu normal, no una noche suelta.'},
   fc: {n: 'Pulso en reposo', k: 'fc', f: v => `${num(v, 0)}\u00a0ppm`, d: v => `${num(Math.abs(v), 0)}\u00a0ppm`, bien: -1, x: 'Media de 7 días. Baja con la forma y sube con el cansancio, el alcohol, el estrés o una infección.'},
-  h: {n: 'Sueño', k: 'h', f: v => hm(v), d: v => minTxt(v * 60), bien: 1, x: 'Media de 7 noches, medida por el Garmin.'},
+  h: {n: 'Sueño', k: 'h', f: v => hm(v), d: v => minTxt(v * 60), bien: 1, x: 'Media de 7 noches.'},
   bed: {n: 'Te acuestas a las', k: 'bed', f: hhmm, d: minTxt, bien: -1, mas: 'más tarde', menos: 'antes', x: 'Media de 7 noches. En tus datos, es de las cosas que más mueven el día siguiente.'},
   es: {n: 'Estrés', k: 'es', f: v => num(v, 0), d: v => num(Math.abs(v), 0), bien: -1, x: 'Media de 7 días de la nota de estrés del reloj, de 0 a 100. Sale del pulso, no de lo que piensas.'},
   vo: {n: 'VO₂ máx', k: 'vo', f: v => num(v), d: v => num(Math.abs(v)), bien: 1, x: 'El oxígeno que tu cuerpo aprovecha a tope, estimado por Garmin al correr. Se mueve en meses, no en días.'}};
