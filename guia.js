@@ -212,7 +212,7 @@ function caminoFrase(c) {
   const e = n => eur(n, 0); if (c.ya >= c.meta) return `Ya has llegado a ${e(c.meta)}.`;
   return c.falta < 1 ? `<b>Así llegas a ${e(c.total)}</b> el ${fd(c.fin)}, sin contar lo que suba o baje la bolsa.` : `Con ${[`${e(c.mes)} al mes`, c.sv && `${e(c.sv)} del verano`, c.sx && `${e(c.sx)} de extras previstos`].filter(Boolean).join(', ').replace(/, ([^,]*)$/, ' y $1')} llegas a ${e(c.total)}. <b>Faltan ${e(c.falta)}</b>${c.libres ? `, entre el verano y lo que metas de más. Para hacerte una idea, son ${e(Math.ceil(c.falta / c.libres))} en cada uno de los ${c.libres} meses de verano.`.replace('cada uno de los 1 meses', 'el mes que queda') : '. Con una aportación extra o subiendo la mensual lo cubres.'}`;
 }
-function caminoCard() {
+function dineroCard() {
   const c = camino(); if (!c) return ''; const t = today(), xs = [], v = []; let a = c.ya; const H = Object.fromEntries(c.V);
   let last = null; for (let d = c.V[0][0]; d <= c.fin && xs.length < 800; d = add(d, 1)) { xs.push(d); if (d <= t) { last = H[d] ?? last; v.push(last + c.otro); } else { if (c.M.includes(d)) a += c.mes; const s = c.ver.find(x => c.ult(x.k) === d); if (s) a += s.v || 0; a += c.ex.filter(x => x.d === d).reduce((n, x) => n + x.v, 0); v.push(a); } }
   const hoy = xs.indexOf(t);
@@ -223,6 +223,34 @@ function caminoCard() {
 }
 const caminoRit = c => c.dif == null || c.ya >= c.meta ? '' : `<p>${Math.abs(c.dif) < Math.max(50, c.mes / 2) ? '<b>Vas al día</b> con tu plan' : `<b class="${c.dif > 0 ? 'up' : 'dn'}">Vas ${eur(Math.abs(c.dif), 0)} por ${c.dif > 0 ? 'delante' : 'detrás'}</b> de tu plan`}, contando lo que se ha movido la bolsa.</p>`;
 const caminoMini = g => { const c = /dinero/.test(areaDe(g)) && camino(); return c ? `<div class="st" style="gap:6px"><div class="bar"><i style="width:${Math.min(100, c.ya / c.meta * 100)}%"></i></div><p class="sm">${eur(c.ya, 0)} de ${eur(c.meta, 0)}. ${caminoFrase(c)}</p>${caminoRit(c)}<button class="lk sm" data-a="acamino" style="justify-self:start">Ver el camino</button></div>` : ''; };
+
+/* ---- Test de la mañana: cuatro toques en una pantalla ---- */
+const testFin = h => { const t = today(), p = Array.from({length: 28}, (_, i) => hooper(add(t, -i - 1))).filter(x => x != null), m = p.length >= 5 ? prom(p) : null; return `${h} de 28. ${m == null ? 'Guardado.' : h > m + 3 ? 'Más cargado que tu media: hoy, suave.' : h < m - 3 ? 'Más fresco que tu media.' : 'En tu media.'}`; };
+function testSheet() {
+  const b = day(today()).body || {}, n = HQ.filter(([k]) => b[k]).length;
+  sheet(`<h2>¿Cómo estás hoy?</h2><p class="mut">${n ? `${n} de 4` : 'Un toque en cada una'}. El 1 es lo mejor y el 7 lo peor.</p>${HQ.map(([k, q, lo, hi]) => `<div class="st" style="gap:6px"><b class="sm">${q}</b><div class="sev">${[1, 2, 3, 4, 5, 6, 7].map(x => `<button data-a="test" data-v="${k}|${x}" aria-pressed="${b[k] === x}" aria-label="${q}: ${x} de 7">${x}</button>`).join('')}</div><div class="row sp mut" style="font-size:13px"><span>1 ${lo}</span><span>7 ${hi}</span></div></div>`).join('')}<button class="btn" data-a="close" style="justify-self:start">Ahora no</button>`);
+}
+
+/* ---- Apuntar por voz desde el iPhone: un atajo manda lo dictado a la función arc-extra ---- */
+async function vozOn(nuevo) {
+  if (nuevo && !confirm('El enlace de ahora dejará de funcionar y tendrás que pegar el nuevo en el atajo. ¿Seguir?')) return;
+  S.busy.voz = true; refresh(true);
+  try { const r = await NUBE.fn({a: 'voz', nuevo: !!nuevo}, 'arc-extra'); S.voz = `${ARC_CONFIG.supabaseUrl}/functions/v1/arc-extra?v=${r.t}`; } catch (e) { toast('No se ha podido crear el enlace. Prueba otra vez.'); }
+  S.busy.voz = false; refresh(true);
+}
+const vozCard = () => card('Apuntar por voz', '', `<p class="mut">Un botón del iPhone: hablas y se apunta en Arc sin abrirlo. Entiende días y horas, y separa varias cosas dichas seguidas.</p>${S.voz ? `<label>Tu enlace privado<input readonly value="${esc(S.voz)}"></label><div class="row"><button class="btn p" data-a="vozcp">Copiar enlace</button><button class="btn" data-a="vozon" data-v="1" ${S.busy.voz ? 'disabled' : ''}>Cambiar enlace</button></div>` : `<button class="btn p" data-a="vozon" ${S.busy.voz ? 'disabled' : ''} style="justify-self:start">${S.busy.voz ? 'Creando…' : 'Ver mi enlace'}</button>`}
+  <h3>Montar el atajo, una sola vez</h3>${steps(['Copia tu enlace con el botón de arriba.', 'Abre la app Atajos, pulsa «+» y ponle de nombre «Apuntar en Arc».', 'Añade la acción «Dictar texto» y elige español.', 'Añade «Obtener contenido de URL» y pega el enlace en «URL».', 'Despliega esa acción. En el método pon POST y en el cuerpo de la solicitud, JSON.', 'Añade un campo de tipo Texto. En la clave escribe <b>texto</b> y en el valor elige «Texto dictado».', 'Añade «Mostrar notificación» y, como texto, elige «Contenido de URL».'])}
+  <h3>Lanzarlo</h3><p class="mut">Di «Oye Siri, apuntar en Arc». También puedes ponerlo en el botón de acción (Ajustes, Botón de acción, Atajo) o en el toque atrás (Ajustes, Accesibilidad, Tocar, Tocar atrás).</p><p class="mut sm">Sin fecha, va a hoy. Quien tenga el enlace puede apuntarte tareas, pero no leer nada.</p>`);
+
+/* ---- Copia de seguridad: todo lo de Arc en un archivo, sin claves ni enlaces privados ---- */
+function copiaDatos() {
+  const o = {arc: 1, hecha: NOW().toISOString()}; COLS.forEach(c => o[c] = {...S[c]}); ['salida', 'fuentes', 'raw_strava', 'raw_cartera'].forEach(k => delete o.meta[k]); if (S.ra) o.lectura = S.ra; return o;
+}
+async function copia() {
+  const n = `arc-${today()}.json`, f = new File([JSON.stringify(copiaDatos())], n, {type: 'application/json'});
+  try { if (S.web?.ios && navigator.canShare?.({files: [f]})) await navigator.share({files: [f]}); else { const a = document.createElement('a'); a.href = URL.createObjectURL(f); a.download = n; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 6e4); } save('meta/copia', {d: today()}); refresh(true); } catch (e) { if (e?.name !== 'AbortError') toast('No se ha podido guardar la copia.'); }
+}
+const copiaCard = () => card('Copia de seguridad', S.meta.copia?.d ? `última, ${fd(S.meta.copia.d)}` : '', '<p class="mut">Descarga todo lo que hay en Arc en un archivo. No lleva claves ni enlaces privados.</p><button class="btn" data-a="copia" style="justify-self:start">Descargar copia</button>');
 
 /* ---- El mes en cifras, contra el anterior ---- */
 function hechas() { const H = {}; Object.values(S.tasks).forEach(t => { const d = t.done && (t.doneOn || t.date); if (d) H[d] = (H[d] || 0) + 1; for (const k in t.on || {}) if (t.on[k]) H[k] = (H[k] || 0) + 1; }); return H; }
@@ -270,10 +298,14 @@ const GACT = {
   prsave: v => { const old = prios(v), L = [0, 1, 2].map(i => val('pr-' + i)).filter(Boolean); save('reviews/' + v, {pr: L.map(t => ({t, ok: !!old.find(x => x.t === t)?.ok}))}); closeSheet(); refresh(true); toast(L.length ? 'Guardadas. Salen arriba en el General.' : 'Sin prioridades.'); },
   pridea: (v, e) => { const x = [0, 1, 2].map(i => $('#pr-' + i)).find(q => !q.value.trim()); if (!x) return toast('Ya tienes tres. Borra una para cambiarla.'); x.value = e.textContent; e.remove(); },
   cxa: () => { const n = dec((val('cx-v') || '').replace(/\.(?=\d{3})/g, '')), d = val('cx-d'); if (!(n > 0)) return toast('Pon cuánto.'); if (!d) return toast('Pon la fecha.'); save('meta/camino', {x: {[uid()]: {v: n, d}}}); refresh(true); toast(d > today() ? 'Sumada a la previsión' : 'Apuntada'); }, cxd: v => { save('meta/camino', {x: {[v]: null}}); refresh(true); },
+  test: v => { const [k, n] = v.split('|'); save('days/' + today(), {body: {[k]: +n}}); const h = hooper(today()); refresh(true); if (h == null) return testSheet(); closeSheet(); toast(testFin(h)); },
+  repv: () => repartoSheetC(), reps: () => { const o = {}; for (const k in GRUPO) { const n = dec(val('rp-' + k) || '0'); if (n == null || n < 0) return toast('Revisa los porcentajes.'); o[k] = n; } const s = Object.values(o).reduce((a, x) => a + x, 0); if (Math.abs(s - 100) > .5) return toast(`Suman ${num(s)}. Tienen que sumar 100.`); save('meta/reparto', {o}); closeSheet(); refresh(true); },
+  vozon: v => vozOn(!!v), vozcp: async () => { try { await navigator.clipboard.writeText(S.voz); toast('Enlace copiado'); } catch (e) { toast('No se ha podido copiar. Mantén pulsado el enlace.'); } }, copia: () => copia(),
   acamino: () => { go('inversiones'); $('#camino')?.scrollIntoView({block: 'start'}); }, mesv: v => mesSheet(v), imp: v => { S.imp = v; refresh(true); },
   avman: () => { save('meta/aviso', {man: S.meta.aviso?.man === false, on: true, h: S.meta.aviso?.h || '23:00', tz: Intl.DateTimeFormat().resolvedOptions().timeZone}); refresh(true); }
 };
 const GCH = {
+  repn: e => { const n = dec(e.value.replace(/\.(?=\d{3})/g, '')); if (n > 0) save('meta/reparto', {n}); refresh(true); },
   hsot: e => { const [id, d, m] = e.dataset.v.split('|'); if (!e.value) return; ponHora(id, d, mins(e.value), +m); closeSheet(); refresh(true); toast(`${diaN(d)}, ${e.value}`); },
   hdur: e => { S.hh.dur[e.dataset.v] = +e.value; save('tasks/' + e.dataset.v, {min: +e.value}); horasSheet(S.hh.d); }, diaset: e => { if (!e.value) return; const [a, b] = diaDe(), n = mins(e.value); if (e.dataset.v === 'a' ? n >= b : n <= a) return toast('El día tiene que acabar después de empezar.'); save('meta/settings', {dia: {[e.dataset.v]: e.value}}); if ($('#sheet').hidden) refresh(true); else horasSheet(S.hh.d); },
   cidia: e => e.value && cierreHaz('dia|' + e.dataset.v, e.value), cam: e => { const k = e.dataset.v, n = e.value.trim() === '' ? null : dec(e.value.replace(/\.(?=\d{3})/g, '')); if (n != null && n < 0) return; save('meta/camino', /^\d/.test(k) ? {v: {[k]: n}} : {[k]: n}); refresh(true); },

@@ -126,15 +126,16 @@ export function morning(data, today) {
   const due = Object.values(data.goals || {}).flatMap(g => [...(g.done ? [] : [{t: g.name, d: g.due}]), ...(g.steps || []).filter(s => !s.ok).map(s => ({t: s.t, d: s.due}))]).filter(x => x.d && x.d >= today && x.d <= add(today, 2) && !mine.some(t => t.text === x.t)); due.slice(0, 2).forEach(x => body.push(`Vence ${x.d === today ? 'hoy' : 'el ' + DL[dow(x.d)]}: ${x.t}`));
   const f = short(data, today, today); if (f >= 10) body.push(`Ojo: no te cabe todo, te faltan ${hm(f)}.`);
   body.push(rec?.text || 'El reloj aún no ha mandado tu noche.'); if (n1) body.push('Ya tienes el resumen del mes pasado en el General.');
-  return {title: n ? `${dayName(today)}: ${n} ${n === 1 ? 'cosa' : 'cosas'}` : `${dayName(today)}: día libre`, body: body.join('\n'), url: '#general'};
+  const b = data.days?.[today]?.body || {}, test = !['s', 'f', 'e', 'd'].every(k => b[k]);
+  return {title: n ? `${dayName(today)}: ${n} ${n === 1 ? 'cosa' : 'cosas'}` : `${dayName(today)}: día libre`, body: [...body, ...(test ? ['Toca y dime cómo estás, son cuatro toques.'] : [])].join('\n'), url: test ? '#test' : '#general'};
 }
 export function closing(data, today) {
   const T = Object.values(data.tasks || {}), left = T.filter(t => t.rep ? t.rep.includes(dow(today)) && (t.from || '') <= today && !t.on?.[today] : !t.done && t.date && t.date <= today).sort((a, b) => (b.date || '9').localeCompare(a.date || '9') || !!b.top - !!a.top), run = sessions(data.meta?.plan, today).filter(s => !(data.meta?.garmin?.acts || []).some(a => a.t?.slice(0, 10) === today && (s.k === 'run' ? /Run/.test(a.k) && a.s >= 1200 : /Weight|HighInt|Workout|Crossfit/.test(a.k || '') && a.s >= 480)));
   const m = tomorrow({tasks: Object.fromEntries(Object.entries(data.tasks || {}).filter(([, t]) => t.rep || t.date > today)), goals: data.goals, plan: data.meta?.plan, gcal: data.meta?.gcal}, today), names = [...run.map(s => s.n), ...left.map(t => t.text)], n = names.length;
-  const man = `Mañana, ${m.title[0].toLowerCase()}${m.title.slice(1)}`;
+  const man = `Mañana, ${m.title[0].toLowerCase()}${m.title.slice(1)}`, sinPr = dow(today) === 6 && data.reviews && data.meta?.aviso?.rev !== false && !(data.reviews[add(today, 1)]?.pr || []).some(x => x?.t) ? ['Aún no has elegido las tres prioridades de la semana.'] : [];
   if (idle(data, today) >= 4 && data.meta?.vuelta?.d !== today) return {title: 'Con 10 minutos hoy vale', body: `Lee un poco y márcalo en Arc. Lo atrasado sigue apartado.\n${man}`, url: '#general'};
-  if (!n) return {title: 'Hoy, todo hecho', body: `${man}\n${m.body}`, url: '#calendario'};
-  return {title: n === 1 ? 'Te queda 1 cosa sin hacer' : `Te quedan ${n} cosas sin hacer`, body: [...names.slice(0, 4).map(x => '· ' + x), ...(n > 4 ? [`y ${n - 4} más`] : []), 'Toca para pasarlas, borrarlas o seguir con ellas.', man].join('\n'), url: '#cierre'};
+  if (!n) return {title: 'Hoy, todo hecho', body: [...sinPr, man, m.body].join('\n'), url: sinPr.length ? '#prioridades' : '#calendario'};
+  return {title: n === 1 ? 'Te queda 1 cosa sin hacer' : `Te quedan ${n} cosas sin hacer`, body: [...names.slice(0, 4).map(x => '· ' + x), ...(n > 4 ? [`y ${n - 4} más`] : []), 'Toca para pasarlas, borrarlas o seguir con ellas.', ...sinPr, man].join('\n'), url: '#cierre'};
 }
 
 /* ---------- Calendario de salida: lo de Arc, en el móvil ---------- */

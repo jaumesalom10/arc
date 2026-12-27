@@ -37,9 +37,25 @@ function ritmosCard() {
   const R = ritmos(); if (!R.length) return ''; const lo = Math.min(...R.map(r => r.a)) - 15, hi = Math.max(...R.map(r => r.b)) + 15, x = v => (hi - v) / (hi - lo) * 100, z = S.meta.ritmo?.z?.f, s = z && R.find(r => r.z && z[r.z] && (Math.abs(z[r.z - 1] - r.p) > 3 || Math.abs(z[r.z] - 1 - r.q) > 3));
   return card('Ritmos de tu plan', 'min por km', `<div class="rz">${R.map(r => `<div><span>${esc(r.n)}</span><b>${pace(r.a)} a ${pace(r.b)}</b><em><i style="left:${x(r.b)}%;width:${x(r.a) - x(r.b)}%"></i></em><small>${r.p} a ${r.q} ppm</small></div>`).join('')}</div><p class="mut sm">Más a la derecha, más rápido. Si el ritmo y el pulso no cuadran, manda el pulso.${s ? ` Tu reloj llama zona ${s.z} a ${z[s.z - 1]}-${z[s.z] - 1} ppm, y el plan pide ${s.p}-${s.q}: fíate de los números.` : ''}</p>`);
 }
+/* Preparación: lo corrido en 70 días contra lo que el plan entero tendrá hecho al llegar a la carrera. Dos tercios, los kilómetros; un tercio, las tres tiradas más largas. */
+function prepa() {
+  const P = S.meta.plan, t = today(); if (!P?.date || P.date < t || !(P.km >= 15) || !P.weeks?.length) return null;
+  const L = P.weeks.flatMap(w => w.s.map((s, i) => ({k: s.k, km: +s.km || 0, d: P.mv?.[w.m + '-' + i] || add(w.m, s.d)}))).filter(s => s.k === 'run' && s.km && s.d < P.date), R = acts().filter(a => isRun(a.k) && a.d > 0).map(a => ({km: a.d, d: a.t.slice(0, 10)}));
+  const mide = (l, d) => { const x = l.filter(s => s.d <= d && s.d > add(d, -70)).map(s => s.km).sort((a, b) => b - a), top = x.slice(0, 3); return {km: x.reduce((a, b) => a + b, 0), top, lg: top.reduce((a, b) => a + b, 0)}; };
+  const F = mide(L, P.date), ini = P.weeks[0].m; if (!F.km) return null;
+  const nota = x => 100 * (2 / 3 * Math.min(1, x.km / F.km) + 1 / 3 * Math.min(1, x.lg / F.lg)), pide = d => nota(mide([...R.filter(s => s.d < ini), ...L.filter(s => s.d < d)], d));
+  const xs = []; for (let d = add(ini < t ? ini : t, -14); d <= P.date; d = add(d, 1)) xs.push(d); const yo = mide(R, t);
+  return {P, F, ini, yo, v: nota(yo), e: pide(t), xs, plan: xs.map(pide), real: xs.map(d => d <= t ? nota(mide(R, d)) : null)};
+}
+function prepaCard() {
+  const p = prepa(); if (!p) return ''; const t = today(), n = x => num(x, 0), dif = Math.round(p.v) - Math.round(p.e), fk = p.yo.km / p.F.km < p.yo.lg / p.F.lg, km = p.yo.km, kms = l => l.length ? l.map(n).join(', ').replace(/, ([^,]*)$/, ' y $1') : '0';
+  const txt = t <= p.ini ? `El plan empieza el ${fd(p.ini)}. Este es tu punto de partida.` : dif >= -4 ? (dif > 4 ? `Vas ${dif} puntos por encima de lo que el plan pide hoy.` : 'Vas como el plan pide hoy.') : `Vas ${-dif} puntos por debajo de lo que el plan pide hoy. Lo que más falta ${fk ? 'son kilómetros' : 'es una tirada larga'}.`;
+  return `<section class="card mt"><header><h2>Tu preparación</h2><span>para ${esc((RACE[p.P.km] || 'la carrera').toLowerCase())}, ${fd(p.P.date)}</span></header><div class="k0 xl">${n(p.v)} % <small>el plan pide ${n(p.e)} %</small></div><p>${txt}</p>${leyenda([['q-a', 'Tú'], ['q-c', 'El plan']])}${graf('prepa', {xs: p.xs, s: [{n: 'Tú', v: p.real, c: 'q-a'}, {n: 'El plan', v: p.plan, c: 'q-c'}], fy: x => n(x) + ' %', h: 150, min: 0, max: 100, hoy: p.xs.indexOf(t), marca: [[p.xs.indexOf(t), 'hoy']], lab: 'Tu preparación y la que pide el plan'})}
+  <div class="facts"><div><b>${n(km)} km</b><span>en 10 semanas, de ${n(p.F.km)} que tendrás con el plan hecho</span></div><div><b>${kms(p.yo.top)} km</b><span>tus tres más largas, el plan llega a ${kms(p.F.top)}</span></div></div><p class="mut sm">Dos tercios son los kilómetros y un tercio las tiradas largas. El 100 % es llegar con el plan completo. No predice el tiempo ni cuenta el sueño o las molestias.</p></section>`;
+}
 function viewPlan() {
   const P = S.meta.plan; if (!P) return `<section class="card"><h2>Sin plan cargado</h2><p>Lo preparamos juntos en el chat y aparece aquí, semana a semana. Si no quieres esperar, Arc puede calcular uno sencillo con lo que has corrido.</p><div><button class="btn" data-a="plan">Calcular uno sencillo</button></div></section>`;
-  return `${temporadaCard()}<div class="duo mt"><div>${semanaCard()}${P.nota ? card('Cómo seguirlo', '', `<p>${esc(P.nota)}</p>`) : ''}</div><div>${clavesCard()}${ritmosCard()}</div></div><p class="mut sm mt">¿Cambia algo? Pídelo en el chat, o <button class="lk" data-a="plan">rehazlo en Arc</button>.</p>`;
+  return `${temporadaCard()}${prepaCard()}<div class="duo mt"><div>${semanaCard()}${P.nota ? card('Cómo seguirlo', '', `<p>${esc(P.nota)}</p>`) : ''}</div><div>${clavesCard()}${ritmosCard()}</div></div><p class="mut sm mt">¿Cambia algo? Pídelo en el chat, o <button class="lk" data-a="plan">rehazlo en Arc</button>.</p>`;
 }
 
 /* ---------- La última vez: qué registró Garmin en el mismo ejercicio ---------- */

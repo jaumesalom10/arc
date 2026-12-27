@@ -5,7 +5,7 @@ import { createClient } from 'npm:@supabase/supabase-js@2.45.4';
 import ICAL from 'npm:ical.js@2.1.0';
 import { add, b64u, closing, dow, feed, icsHost, local, mon, morning, newKeys, night, pushHost, readIcs, seal, vapid } from './lib.js';
 
-import { csv, dirQuery, readDirs, readCartera, sheetTabs, GARMIN, INTERVALS, KEYS, garminActs, garminUrls, jwt, keepDays, keepList, readGarmin, readGarminActs, readIntervals, readIntervalsActs, readLetterboxd } from './conectores.js';
+import { csv, dirQuery, readDirs, readCartera, sheetTabs, GARMIN, INTERVALS, KEYS, garminActs, garminUrls, jwt, keepDays, keepList, readGarmin, readGarminActs, readIntervals, readIntervalsActs, readLetterboxd, rend } from './conectores.js';
 
 const SITE = 'https://jaumesalom10.github.io', APP = SITE + '/arc/';
 const db = createClient(Deno.env.get('SUPABASE_URL')!, Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!, {auth: {persistSession: false}});
@@ -54,7 +54,7 @@ async function push(user: string, msg: {title: string; body: string; url?: strin
 }
 // Aviso de la noche (lo que queda y lo de mañana) o de la mañana (el día, el sueño y la recuperación).
 async function plan(user: string, tz: string, refresh: boolean, man = false) {
-  const d = await rows(user, ['tasks', 'goals', 'meta', 'days', 'bd']); if (refresh && d.meta.fuentes?.ics?.length) { const c = await readCalendars(user, d.meta.fuentes, tz); if (c && 'ev' in c) d.meta.gcal = c; }
+  const d = await rows(user, ['tasks', 'goals', 'meta', 'days', 'bd', 'reviews']); if (refresh && d.meta.fuentes?.ics?.length) { const c = await readCalendars(user, d.meta.fuentes, tz); if (c && 'ev' in c) d.meta.gcal = c; }
   const m = (man ? morning : closing)(d, local(new Date(), tz)[0]); return {...m, url: APP + m.url};
 }
 /* ---------- Conectores: la clave vive en arc_private y nunca vuelve a la app ---------- */
@@ -97,8 +97,8 @@ async function hoja(v: Any, user: string, _old: Any, today: string) {
   const b = `https://docs.google.com/spreadsheets/d/${v.key}`, tabs = sheetTabs(await page(b + '/htmlview')) as Any, get = async (n: string) => tabs[n] == null ? null : csv(await page(`${b}/export?format=csv&gid=${tabs[n]}`));
   if (tabs.Cartera == null) throw new Bad('tabla');
   const [c, d, r] = await Promise.all([get('Cartera'), get('Dividendos').catch(() => null), get('Resumen').catch(() => null)]), k = readCartera(c, d, r) as Any; if (!k) throw new Bad('tabla');
-  const tot = Math.round(((k.V || k.pos.reduce((a: number, p: Any) => a + p.val, 0)) + k.cash) * 100) / 100, val = (await rows(user, ['meta'])).meta.valor;
-  await put(user, 'meta', 'cartera', {...k, at: Date.now()}); await put(user, 'meta', 'valor', {...val, d: {...val?.d, [today]: tot}}); return {n: k.pos.length, tot};
+  const tot = Math.round(((k.V || k.pos.reduce((a: number, p: Any) => a + p.val, 0)) + k.cash) * 100) / 100, M = (await rows(user, ['meta'])).meta, val = M.valor, base = Object.entries(val?.r || {}).sort().at(-1)?.[1] as number ?? 100;
+  await put(user, 'meta', 'cartera', {...k, at: Date.now()}); await put(user, 'meta', 'valor', {...val, d: {...val?.d, [today]: tot}, r: {...val?.r, [today]: Math.round(base * rend(M.cartera, k) * 1e4) / 1e4}}); return {n: k.pos.length, tot};
 }
 const CON: Any = {hoja, garmin, intervals, letterboxd};
 async function syncOne(user: string, c: string, v: Any, tz: string) {
@@ -121,9 +121,9 @@ async function background() {
 }
 const zone = (z: unknown) => { try { new Intl.DateTimeFormat('es', {timeZone: String(z)}); return z ? String(z) : 'Europe/Madrid'; } catch { return 'Europe/Madrid'; } };
 
-// Revisión semanal: domingo a las 19:00 (hora de la persona), un aviso con cómo ha ido y que abre las tres prioridades.
+// Revisión semanal: domingo a las 21:00 (hora de la persona), un aviso con cómo ha ido y que abre las tres prioridades.
 async function sunday(user: string, tz: string) {
-  const [d, h] = local(new Date(), tz); if (dow(d) !== 6 || h < '19:00' || h > '20:30') return 0;
+  const [d, h] = local(new Date(), tz); if (dow(d) !== 6 || h < '21:00' || h > '22:30') return 0;
   const id = 'revision:' + user; if ((await priv(id))?.d === d) return 0;
   await db.from('arc_private').upsert({id, v: {d}});
   const all = await rows(user, ['goals', 'reviews']), g = Object.values(all.goals).filter((x: Any) => !x.done && x.min) as Any[], m = mon(d), pr = (k: string) => ((all.reviews[k]?.pr || []) as Any[]).filter(x => x?.t);

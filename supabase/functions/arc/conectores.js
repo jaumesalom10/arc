@@ -55,6 +55,12 @@ export const keepList = (a, b, n, k) => [...b, ...(a || []).filter(x => !b.some(
 export const sheetTabs = html => Object.fromEntries([...String(html).matchAll(/items\.push\(\{name: "((?:[^"\\]|\\.)*)"[\s\S]{0,600}?gid: "(\d+)"/g)].map(m => [m[1].replace(/\\x([\da-f]{2})|\\u([\da-f]{4})/gi, (_, a, b) => String.fromCharCode(parseInt(a || b, 16))).replace(/\\(.)/g, '$1'), m[2]]));
 export function csv(s) { const o = []; let r = [], c = '', q = false; s = String(s); for (let i = 0; i < s.length; i++) { const x = s[i]; if (q) { if (x === '"') { if (s[i + 1] === '"') { c += x; i++; } else q = false; } else c += x; } else if (x === '"') q = true; else if (x === ',') { r.push(c); c = ''; } else if (x === '\n' || x === '\r') { if (x === '\r' && s[i + 1] === '\n') i++; r.push(c); o.push(r); r = []; c = ''; } else c += x; } if (c || r.length) { r.push(c); o.push(r); } return o; }
 const eur = x => { x = String(x ?? ''); const n = parseFloat(x.replace(/[^\d,.-]/g, '').replace(/\./g, '').replace(',', '.').replace(/-/g, '')); return isNaN(n) ? null : /\(|-|−/.test(x) ? -n : n; };
+/** Cuánto han subido o bajado las posiciones entre dos lecturas de la hoja (1 = igual). Usa el precio por acción en euros, así que comprar, vender o ingresar no cuenta como ganar. */
+export function rend(a, b) {
+  if (!a?.pos?.length || !b?.pos?.length) return 1; let x = 0, y = 0;
+  for (const p of a.pos) { const q = b.pos.find(z => z.tk === p.tk); if (!q || !(p.sh > 0) || !(q.sh > 0) || !(p.val > 0) || !(q.val > 0)) continue; const r = q.val / q.sh / (p.val / p.sh); if (r < .6 || r > 1.6) continue; x += p.val; y += p.val * r; }
+  const dv = (b.divT || 0) - (a.divT || 0); return x ? (y + (dv > 0 && dv < x * .05 ? dv : 0)) / x : 1;
+}
 export function readCartera(v, dv, rs) {
   const h = v.findIndex(r => r[0] === 'Activo' && r[1] === 'Ticker'); if (h < 0) return null;
   const C = {n: 'Activo', tk: 'Ticker', sec: 'Sector', cur: 'Divisa', sh: 'Acciones', avg: 'Precio medio (divisa)', px: 'Precio actual (divisa)', val: 'Valor actual (€)', cost: 'Coste (€)', res: 'Resultado (€)'}, pos = [];
