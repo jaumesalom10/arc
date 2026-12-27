@@ -13,13 +13,15 @@ const carga = a => a.l || Math.round((a.e || 0) / .45);
 /* ---- Los datos, día a día, en listas del mismo largo ---- */
 let BS = {};
 function base() {
-  const A = acts(), g = S.meta.garmin, p = S.meta.historia, r = S.meta.ritmo, t = today(); if (BS.A === A && BS.g === g && BS.p === p && BS.r === r && BS.t === t && BS.y === S.days) return BS;
+  const A = acts(), g = S.meta.garmin, p = S.meta.historia, r = S.meta.ritmo, t = today(); if (BS.A === A && BS.g === g && BS.p === p && BS.r === r && BS.t === t && BS.y === S.days && BS.k === S.tasks && BS.ra === S.ra) return BS;
   const d0 = [Object.keys(p?.d || {}).sort()[0], Object.keys(g?.days || {}).sort()[0], A.at(-1)?.t.slice(0, 10)].filter(Boolean).sort()[0] || t, xs = []; for (let d = d0; d <= t && xs.length < 800; d = add(d, 1)) xs.push(d);
   const M = xs.map(move), C = {}, K = {}, last = xs.length - 1, dia = f => M.map((m, i) => i === last ? null : m[f] ?? null); A.forEach(a => { const d = a.t.slice(0, 10); C[d] = (C[d] || 0) + carga(a); if (cuenta(a)) K[d] = (K[d] || 0) + 1; });
   const ef = {}; aPulso().forEach(x => { ef[x.t] = x.v; });
-  const v = {h: M.map(m => m.h ?? null), bed: M.map(m => m.bed ? noche(m.bed) : null), up: M.map(m => m.up ? mins(m.up) : null), prof: M.map(m => m.prof ?? null), rem: M.map(m => m.rem ?? null), n: M.map(m => m.n ?? null), vfc: M.map(m => m.vfc ?? null), fc: M.map(m => m.fc ?? null), es: dia('es'), pasos: dia('pasos'), kcal: dia('kcal'), load: xs.map((d, i) => i === last ? null : C[d] || 0), tr: xs.map((d, i) => i === last ? null : K[d] ? 1 : 0), ef: xs.map(d => ef[d] ?? null), hoo: xs.map(d => hooper(d))};
-  return BS = {A, g, p, r, t, y: S.days, xs, v, C, K, dt: {}, ix: Object.fromEntries(xs.map((d, i) => [d, i])), nn: v.h.filter(x => x != null).length};
+  const v = {h: M.map(m => m.h ?? null), bed: M.map(m => m.bed ? noche(m.bed) : null), up: M.map(m => m.up ? mins(m.up) : null), prof: M.map(m => m.prof ?? null), rem: M.map(m => m.rem ?? null), n: M.map(m => m.n ?? null), vfc: M.map(m => m.vfc ?? null), fc: M.map(m => m.fc ?? null), es: dia('es'), pasos: dia('pasos'), kcal: dia('kcal'), load: xs.map((d, i) => i === last ? null : C[d] || 0), tr: xs.map((d, i) => i === last ? null : K[d] ? 1 : 0), ef: xs.map(d => ef[d] ?? null), hoo: xs.map(d => hooper(d)), ...propias(xs)};
+  return BS = {A, g, p, r, t, y: S.days, k: S.tasks, ra: S.ra, xs, v, C, K, dt: {}, ix: Object.fromEntries(xs.map((d, i) => [d, i])), nn: v.h.filter(x => x != null).length};
 }
+// Lo que apuntas en Arc y en Reading Arc, desde el primer día que lo usaste. Hoy no cuenta: está a medias.
+function propias(xs) { const H = hechas(), n = xs.length - 1, s = f => { const i0 = xs.findIndex(d => f(d) > 0); return xs.map((d, i) => i0 < 0 || i < i0 || i === n ? null : f(d) || 0); }; return {tar: s(d => H[d]), pag: s(pagesOn), foc: s(d => day(d).focus)}; }
 // Media de los últimos n días con dato, si hay al menos un tercio.
 const movil = (v, n) => v.map((_, i) => { const l = v.slice(Math.max(0, i - n + 1), i + 1).filter(x => x != null); return l.length >= n / 3 && i >= n / 3 ? prom(l) : null; });
 
@@ -54,7 +56,10 @@ const VAR = {
   load: {n: 'Carga del entreno', s: 'tu carga de entreno', f: v => num(v, 0), d: v => `${num(Math.abs(v), 0)} puntos`, k: 100, red: 10, x: 'Cada 100 puntos más de carga', cero: 'sin entreno'},
   tr: {n: 'Entrenar ese día', f: v => v ? 'sí' : 'no', d: v => `${num(Math.abs(v) * 100, 0)} puntos`, k: 1, bin: 1, x: 'El día que entrenas'},
   ef: {n: 'Ritmo a 150 ppm', f: v => pace(v), d: v => `${num(Math.abs(v), 0)} s por km`, k: 10, red: 10, paso: 30, raro: 1, x: 'Cada 10 segundos más lento'},
-  hoo: {n: 'Cansancio que apuntas', s: 'el cansancio que apuntas', f: v => num(v, 0), d: v => `${num(Math.abs(v))} puntos`, k: 5, red: 2, raro: 1, x: 'Cada 5 puntos más de cansancio'}};
+  hoo: {n: 'Cansancio que apuntas', s: 'el cansancio que apuntas', f: v => num(v, 0), d: v => `${num(Math.abs(v))} puntos`, k: 5, red: 2, raro: 1, x: 'Cada 5 puntos más de cansancio'},
+  tar: {n: 'Tareas hechas', f: v => num(v, 0), d: v => `${num(Math.abs(v))} tareas`, k: 3, red: 1, x: 'Cada 3 tareas más'},
+  pag: {n: 'Páginas leídas', f: v => num(v, 0), d: v => `${num(Math.abs(v), 0)} páginas`, k: 10, red: 5, x: 'Cada 10 páginas más'},
+  foc: {n: 'Minutos de Modo foco', f: v => num(v, 0), d: v => `${num(Math.abs(v), 0)} min`, k: 45, red: 15, x: 'Cada 45 minutos más de Modo foco'}};
 
 /* ---- Las relaciones que se ponen a prueba. s = signo que se esperaba; si = frase cuando se cumple; h = qué hacer ---- */
 const REL = [
@@ -72,7 +77,13 @@ const REL = [
   {id: 'htr', x: 'h', y: 'tr', l: 0, s: 1, q: '¿Dormir más te hace entrenar más?', si: 'Los días que duermes más, entrenas más', h: 'Protege el sueño la víspera de los días de plan.'},
   {id: 'hef', x: 'h', y: 'ef', l: 0, s: -1, q: '¿Corres mejor si duermes más?', si: 'Corres más rápido, al mismo pulso, cuando duermes más', h: ''},
   {id: 'vfcef', x: 'vfc', y: 'ef', l: 0, s: -1, q: '¿Una VFC alta anuncia una buena carrera?', si: 'Corres mejor los días de VFC alta', h: ''},
-  {id: 'hoofc', x: 'hoo', y: 'load', l: 0, s: -1, q: '¿Lo que apuntas en Cuerpo predice cuánto entrenas?', si: 'Los días que te notas cansado entrenas menos', h: ''}];
+  {id: 'hoofc', x: 'hoo', y: 'load', l: 0, s: -1, q: '¿Lo que apuntas en Cuerpo predice cuánto entrenas?', si: 'Los días que te notas cansado entrenas menos', h: ''},
+  {id: 'fcvfc', x: 'fc', y: 'vfc', l: 0, s: -1, q: '¿Con el pulso más alto te baja la variabilidad?', si: 'Las noches de pulso más alto, tu variabilidad es más baja', h: 'Mira las dos juntas: si suben las pulsaciones y baja la VFC varios días seguidos, toca descansar.', nota: 'Las dos salen de los mismos latidos, así que en parte es normal que vayan juntas.'},
+  {id: 'bedvfc', x: 'bed', y: 'vfc', l: 0, s: -1, q: '¿Acostarte tarde te baja la variabilidad?', si: 'Las noches que te acuestas tarde, recuperas peor', h: 'Es lo más fácil de mover: adelanta media hora y mira qué pasa en dos semanas.'},
+  {id: 'htar', x: 'h', y: 'tar', l: 0, s: 1, q: '¿Dormir más te hace acabar más tareas?', si: 'Los días que duermes más, acabas más tareas', h: ''},
+  {id: 'trtar', x: 'tr', y: 'tar', l: 0, s: 1, q: '¿Los días que entrenas haces más cosas?', si: 'Los días que entrenas también acabas más tareas', h: ''},
+  {id: 'pagbed', x: 'pag', y: 'bed', l: 1, s: -1, q: '¿Leer te acuesta antes?', si: 'Los días que lees, te acuestas antes', h: ''},
+  {id: 'hfoc', x: 'h', y: 'foc', l: 0, s: 1, q: '¿Dormir más te hace concentrarte más?', si: 'Los días que duermes más, haces más Modo foco', h: ''}];
 const NIV = {3: ['Se sostiene', 'n3'], 2: ['Indicio', 'n2'], 1: ['No se ve', 'n1'], 0: ['Faltan datos', 'n0']}, MINP = 30;
 const mn = v => num(v, 2).replace('-', '−');
 const fuerza = r => { r = Math.abs(r); return r < .2 ? 'leve' : r < .5 ? 'moderada' : 'fuerte'; };
@@ -88,7 +99,7 @@ const rel = id => relaciones().find(r => r.id === id);
 /** Efecto en una frase: «Cada hora que te acuestas más tarde, duermes 16 min menos». */
 function efecto(r) {
   const X = VAR[r.x], Y = VAR[r.y], v = r.m * X.k, up = v > 0, q = Y.d(v).replace(/^1 puntos/, '1 punto'), mm = up ? 'más' : 'menos', cu = !r.l ? '' : Y.noc ? X.noc ? ' la noche siguiente' : ' esa noche' : X.noc ? ' un día después' : ' al día siguiente';
-  const T = {tr: `la probabilidad de entrenar ese día ${up ? 'sube' : 'baja'} ${q}`, bed: `te acuestas ${q} ${up ? 'más tarde' : 'antes'}`, up: `te levantas ${q} ${up ? 'más tarde' : 'antes'}`, h: `duermes ${q} ${mm}`, prof: `tienes ${q} ${mm} de sueño profundo`, rem: `tienes ${q} ${mm} de sueño REM`, pasos: `das ${q} ${mm}`, kcal: `gastas ${q} ${mm}`, ef: `corres ${q} más ${up ? 'lento' : 'rápido'} al mismo pulso`};
+  const T = {tr: `la probabilidad de entrenar ese día ${up ? 'sube' : 'baja'} ${q}`, bed: `te acuestas ${q} ${up ? 'más tarde' : 'antes'}`, up: `te levantas ${q} ${up ? 'más tarde' : 'antes'}`, h: `duermes ${q} ${mm}`, prof: `tienes ${q} ${mm} de sueño profundo`, rem: `tienes ${q} ${mm} de sueño REM`, pasos: `das ${q} ${mm}`, kcal: `gastas ${q} ${mm}`, tar: `acabas ${q} ${mm}`, pag: `lees ${q} ${mm}`, foc: `haces ${q} ${mm} de Modo foco`, ef: `corres ${q} más ${up ? 'lento' : 'rápido'} al mismo pulso`};
   return `${X.x}, ${T[r.y] || `${Y.s} ${up ? 'sube' : 'baja'} ${q}`}${cu}.`;
 }
 /** Tramos de la primera medida, con lo que pasa de media en cada uno. */
@@ -105,7 +116,7 @@ const pieR = (r, ok) => `${plural(r.n, 'día', 'días')}, ${ok > 1 ? `relación 
 function relSheet(id) {
   const r = rel(id); if (!r) return; const X = VAR[r.x], Y = VAR[r.y], T = r.niv ? tramos(r) : [], N = NIV[r.niv];
   sheet(`<h2>${r.q}</h2><div class="row"><span class="nv ${N[1]}">${N[0]}</span>${r.niv ? `<span class="mut sm">${pieR(r, r.niv)}</span>` : ''}</div>
-  ${r.niv ? `<p><b>${r.niv > 1 ? (r.r * r.s > 0 ? r.si : 'Pasa lo contrario de lo que se espera') + '.' : 'En tus datos no aparece.'}</b> ${r.niv > 1 ? efecto(r) : 'Puede existir y ser demasiado pequeño para verlo, pero no es lo que marca tus días.'}</p>${T.length > 1 ? `<div><h3>${Y.n}${Y.bin ? ', de media' : ', diferencia con tu normal'}</h3><p class="mut sm" style="margin:4px 0 10px">Según: ${mi1(X.n)}</p>${tramosG(T, Y.bin, v => firma(r.y, v))}</div>` : ''}${Y.bin ? '' : `<div><h3>Día a día</h3><p class="mut sm" style="margin:4px 0 10px">Hacia arriba, ${mi1(Y.n)}. Hacia la derecha, ${mi1(X.n)}.</p>${nube(r.C.map(([a, b, i]) => [a, b, base().xs[i]]), X, Y, mide(r.C).rec)}</div>`}${r.niv > 1 && r.h ? `<p><b>Qué hacer:</b> ${r.h}</p>` : ''}
+  ${r.niv ? `<p><b>${r.niv > 1 ? (r.r * r.s > 0 ? r.si : 'Pasa lo contrario de lo que se espera') + '.' : 'En tus datos no aparece.'}</b> ${r.niv > 1 ? efecto(r) : 'Puede existir y ser demasiado pequeño para verlo, pero no es lo que marca tus días.'}</p>${T.length > 1 ? `<div><h3>${Y.n}${Y.bin ? ', de media' : ', diferencia con tu normal'}</h3><p class="mut sm" style="margin:4px 0 10px">Según: ${mi1(X.n)}</p>${tramosG(T, Y.bin, v => firma(r.y, v))}</div>` : ''}${Y.bin ? '' : `<div><h3>Día a día</h3><p class="mut sm" style="margin:4px 0 10px">Hacia arriba, ${mi1(Y.n)}. Hacia la derecha, ${mi1(X.n)}.</p>${nube(r.C.map(([a, b, i]) => [a, b, base().xs[i]]), X, Y, mide(r.C).rec)}</div>`}${r.niv > 1 && r.h ? `<p><b>Qué hacer:</b> ${r.h}</p>` : ''}${r.nota ? `<p class="mut sm">${r.nota}</p>` : ''}
   <details class="mt0"><summary>Cómo de seguro es</summary><p class="mut sm">Margen de r al 95 %: de ${mn(r.lo)} a ${mn(r.hi)}. ${r.doble ? 'Sale en las dos mitades de tu historial.' : 'No sale igual en las dos mitades de tu historial.'} ${r.bh ? 'Aguanta el ajuste por haber probado varias a la vez.' : 'No aguanta el ajuste por haber probado varias a la vez.'} ${VAR[r.x].raro || VAR[r.y].raro ? '' : 'Cada día se compara con lo normal en su mes, para que no cuente un cambio de temporada. '}Que dos cosas vayan juntas no prueba que una cause la otra.</p></details>`
   : `<p>Hay ${plural(r.n, 'día', 'días')} con los dos datos y hacen falta ${MINP}. ${r.x === 'hoo' ? 'Apunta cómo te notas en Cuerpo unos segundos al día y saldrá solo.' : 'Saldrá solo cuando los haya.'}</p>`}
   <button class="btn" data-a="close">Cerrar</button>`);
@@ -151,7 +162,7 @@ function constCard() {
 }
 // Parejas en las que Garmin calcula una con la otra, o que miden lo mismo: van juntas por construcción.
 const GEM = ['h n', 'n rem', 'n prof', 'kcal pasos', 'kcal load', 'h rem', 'h prof', 'fc vfc', 'es vfc', 'es fc', 'bed h', 'h up'], gem = (x, y) => GEM.includes([x, y].sort().join(' '));
-const EXV = ['bed', 'h', 'up', 'prof', 'rem', 'n', 'vfc', 'fc', 'es', 'pasos', 'kcal', 'load', 'ef', 'hoo'];
+const EXV = ['bed', 'h', 'up', 'prof', 'rem', 'n', 'vfc', 'fc', 'es', 'pasos', 'kcal', 'load', 'ef', 'hoo', 'tar', 'pag', 'foc'];
 function explorar() {
   const x = EXV.includes(S.exx) ? S.exx : 'up', y = EXV.includes(S.exy) ? S.exy : 'pasos', l = S.exl ?? 0, n = S.exn || 400, B = base(), d0 = Math.max(0, B.xs.length - n); return {x, y, l, n, P: pares(plano(B, x), plano(B, y), l, d0), C: pares(B.v[x], B.v[y], l, d0)};
 }
@@ -164,5 +175,5 @@ function explorCard() {
 const B0 = i => base().xs[i];
 function viewAnalisis() {
   const B = base(); if (B.nn < 20) return card('Análisis', '', '<p>Hacen falta unas semanas de reloj para sacar conclusiones. Cuando haya al menos 20 noches, aparecerán aquí.</p>');
-  return `${concluCard()}<div class="duo mt"><div>${relCard()}</div><div>${recupCard()}${constCard()}${explorCard()}</div></div><p class="mut sm mt">Hecho con ${B.nn} noches y ${B.v.load.filter(Boolean).length} días de entreno desde el ${fd(B.xs[0])} de ${B.xs[0].slice(0, 4)}. El sueño, la VFC y el pulso son los de tu Garmin. Orienta, no es un consejo médico.</p>`;
+  return `${concluCard()}<div class="duo mt"><div>${relCard()}</div><div>${impactoCard()}${recupCard()}${constCard()}${explorCard()}</div></div><p class="mut sm mt">Hecho con ${B.nn} noches y ${B.v.load.filter(Boolean).length} días de entreno desde el ${fd(B.xs[0])} de ${B.xs[0].slice(0, 4)}. El sueño, la VFC y el pulso son los de tu Garmin. Orienta, no es un consejo médico.</p>`;
 }

@@ -3,7 +3,7 @@
 //  · los widgets del iPhone, con otro enlace privado (arc_private widget:<usuario>).
 import { createClient } from 'npm:@supabase/supabase-js@2.45.4';
 import ICAL from 'npm:ical.js@2.1.0';
-import { add, b64u, dow, feed, icsHost, local, mon, newKeys, pushHost, readIcs, seal, tomorrow, vapid } from './lib.js';
+import { add, b64u, closing, dow, feed, icsHost, local, mon, morning, newKeys, night, pushHost, readIcs, seal, vapid } from './lib.js';
 
 import { csv, dirQuery, readDirs, readCartera, sheetTabs, GARMIN, INTERVALS, KEYS, garminActs, garminUrls, jwt, keepDays, keepList, readGarmin, readGarminActs, readIntervals, readIntervalsActs, readLetterboxd } from './conectores.js';
 
@@ -52,9 +52,10 @@ async function push(user: string, msg: {title: string; body: string; url?: strin
   }
   return {ok, fail};
 }
-async function plan(user: string, tz: string, refresh: boolean) {
-  const d = await rows(user, ['tasks', 'goals', 'meta']); if (refresh && d.meta.fuentes?.ics?.length) { const c = await readCalendars(user, d.meta.fuentes, tz); if (c && 'ev' in c) d.meta.gcal = c; }
-  return tomorrow({tasks: d.tasks, goals: d.goals, plan: d.meta.plan, gcal: d.meta.gcal}, local(new Date(), tz)[0]);
+// Aviso de la noche (lo que queda y lo de mañana) o de la mañana (el día, el sueño y la recuperación).
+async function plan(user: string, tz: string, refresh: boolean, man = false) {
+  const d = await rows(user, ['tasks', 'goals', 'meta', 'days', 'bd']); if (refresh && d.meta.fuentes?.ics?.length) { const c = await readCalendars(user, d.meta.fuentes, tz); if (c && 'ev' in c) d.meta.gcal = c; }
+  const m = (man ? morning : closing)(d, local(new Date(), tz)[0]); return {...m, url: APP + m.url};
 }
 /* ---------- Conectores: la clave vive en arc_private y nunca vuelve a la app ---------- */
 class Bad extends Error {}
@@ -104,10 +105,10 @@ async function syncOne(user: string, c: string, v: Any, tz: string) {
   const old = (await db.from('arc_items').select('body').eq('user_id', user).eq('kind', 'a3:meta').eq('id', c).maybeSingle()).data?.body as Any, [today] = local(new Date(), tz);
   const body = {...await CON[c](v, user, old, today), at: Date.now(), err: null}; await put(user, 'meta', c, body); return {dias: Object.keys(body.days || {}).length, entrenos: body.acts?.length || 0, pelis: body.f?.length || 0, n: body.n || 0, tot: body.tot || 0};
 }
-async function syncAll(user: string, tz: string, every: number) {
+async function syncAll(user: string, tz: string, every: number, only?: string[]) {
   const {data} = await db.from('arc_private').select('id,v').in('id', Object.keys(CON).map(c => cid(c, user))), out: Any = {};
   for (const r of (data || []) as Any[]) {
-    const c = r.id.split(':')[1]; if (Date.now() - (r.v.last || 0) < every) continue;
+    const c = r.id.split(':')[1]; if (only && !only.includes(c)) continue; if (Date.now() - (r.v.last || 0) < every) continue;
     r.v.last = Date.now(); await db.from('arc_private').upsert({id: r.id, v: r.v});
     try { out[c] = await syncOne(user, c, r.v, tz); }
     catch (e) { out[c] = {error: e instanceof Bad ? e.message : 'servicio'}; console.warn(c, e instanceof Error ? e.message : ''); const m = (await db.from('arc_items').select('body').eq('user_id', user).eq('kind', 'a3:meta').eq('id', c).maybeSingle()).data?.body as Any; if (m) await put(user, 'meta', c, {...m, err: out[c].error}); }
@@ -131,11 +132,21 @@ async function sunday(user: string, tz: string) {
   const p = await push(user, {title: 'Revisión del domingo', body, url: APP + '#objetivos'}); if (!p.ok && p.fail.length) await db.from('arc_private').upsert({id, v: {d: '', fail: p.fail}});
   return p.ok ? 1 : 0;
 }
+// Aviso de la mañana: espera a que el reloj mande la noche, hasta tres horas. Mientras, pregunta a Garmin cada 20 minutos.
+async function early(user: string, a: Any, tz: string) {
+  if (!a.on || a.man === false) return 0; const [d, h] = local(new Date(), tz), m = (x: string) => +x.slice(0, 2) * 60 + +x.slice(3), late = m(h) - m(/^\d\d:\d\d$/.test(a.m || '') ? a.m : '08:00'); if (late < 0 || late > 240) return 0;
+  const id = 'manana:' + user; if ((await priv(id))?.d === d) return 0;
+  const has = async () => { const x = (await rows(user, ['meta'])).meta; return !(x.garmin || x.intervals) || !!night(x, d)(d).h; };
+  if (late < 180 && !(await has())) { await syncAll(user, tz, 12e5, ['garmin', 'intervals']); if (!(await has())) return 0; }
+  await db.from('arc_private').upsert({id, v: {d}});
+  const p = await push(user, await plan(user, tz, true, true)); if (!p.ok && p.fail.length) await db.from('arc_private').upsert({id, v: {d: '', fail: p.fail}});
+  return p.ok ? 1 : 0;
+}
 async function nightly() {
   const {data} = await db.from('arc_items').select('user_id,body').eq('kind', 'a3:meta').eq('id', 'aviso'); let sent = 0;
   for (const r of (data || []) as Any[]) {
     if (r.body?.rev !== false) sent += await sunday(r.user_id, zone(r.body?.tz)).catch(e => { console.error('domingo', e?.message); return 0; });
-    const a = r.body || {}; if (!a.on || !/^\d\d:\d\d$/.test(a.h || '')) continue;
+    const a = r.body || {}; sent += await early(r.user_id, a, zone(a.tz)).catch(e => { console.error('mañana', e?.message); return 0; }); if (!a.on || !/^\d\d:\d\d$/.test(a.h || '')) continue;
     const tz = zone(a.tz), [d, h] = local(new Date(), tz), m = (x: string) => +x.slice(0, 2) * 60 + +x.slice(3), late = m(h) - m(a.h); if (late < 0 || late > 90) continue;
     const id = 'aviso:' + r.user_id; if ((await priv(id))?.d === d) continue;
     await db.from('arc_private').upsert({id, v: {d}});
@@ -200,7 +211,7 @@ Deno.serve(async req => {
     const {data: {user}} = await db.auth.getUser((req.headers.get('authorization') || '').replace(/^Bearer /, '')); if (!user) return json({error: 'sesión'}, 401);
     const q = await req.json().catch(() => ({})) as Any, d = await rows(user.id, ['meta']), tz = zone(q.tz || d.meta.aviso?.tz);
     if (q.a === 'clave') return json({pub: (await keys()).pub});
-    if (q.a === 'prueba') return json(await push(user.id, await plan(user.id, tz, false)));
+    if (q.a === 'prueba') return json(await push(user.id, await plan(user.id, tz, false, q.q === 'm')));
     if (q.a === 'calendario') { const c = await readCalendars(user.id, d.meta.fuentes, tz); return !c ? json({error: 'enlace'}, 400) : 'error' in c ? json({error: 'lectura'}, 502) : json({n: c.ev.length, bad: c.bad}); }
     if (q.a === 'conectar') {
       const key = Object.hasOwn(KEYS, q.c) ? (KEYS as Any)[q.c](String(q.k || '').trim()) : null; if (!key) return json({error: 'formato'}, 400);

@@ -206,6 +206,11 @@ summary{cursor:pointer;min-height:44px;display:flex;align-items:center;color:var
 @media(max-width:860px){#tabs{display:none}#side{padding-bottom:4px}main{padding-bottom:calc(92px + env(safe-area-inset-bottom,0px))}#toast{bottom:calc(84px + env(safe-area-inset-bottom,0px))}#cbox{bottom:calc(64px + env(safe-area-inset-bottom,0px));padding-bottom:12px}
 #bar{position:fixed;left:0;right:0;bottom:0;z-index:20;display:grid;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr);padding:0 max(4px,env(safe-area-inset-right,0px)) env(safe-area-inset-bottom,0px) max(4px,env(safe-area-inset-left,0px));background:color-mix(in srgb,var(--s1) 94%,transparent);backdrop-filter:blur(16px);-webkit-backdrop-filter:blur(16px);border-top:1px solid var(--line)}
 #bar button{min-width:0;min-height:62px;padding:8px 2px 6px;display:grid;justify-items:center;align-content:center;gap:4px;font-size:12px;font-weight:600;color:var(--mut)}#bar span{max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}#bar svg{width:24px;height:24px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}#bar .on{color:var(--acct)}}
+/* Guía: avisos dentro de las tarjetas, cierre del día y modo vuelta. */
+.avz{display:flex;flex-wrap:wrap;gap:10px 14px;align-items:center;justify-content:space-between;padding:12px 14px;border-radius:10px;background:var(--s2);border-left:3px solid var(--acct)}.avz p{flex:1 1 200px;font-size:15px;line-height:1.4}.avz .btn{background:var(--s1)}
+.ci{margin:0;padding:0;list-style:none}.ci li{display:grid;gap:8px;padding:14px 0;border-top:1px solid var(--line)}.ci .chip{min-height:44px}.ci small{margin-top:-6px}.dt{position:relative;display:inline-flex;align-items:center;cursor:pointer}.dt input{position:absolute;inset:0;opacity:0;width:100%;height:100%;min-height:0;padding:0;cursor:pointer}.dt input::-webkit-calendar-picker-indicator{position:absolute;inset:0;width:100%;height:100%;cursor:pointer}.dt:focus-within{outline:2px solid var(--acct);outline-offset:2px}
+.hrs select{width:auto;flex:none;min-height:44px}.hrs li{flex-wrap:wrap}.vta{padding:28px 22px;gap:14px;min-height:0}.vta h1{font-size:clamp(32px,9vw,52px);line-height:1.05}.mst .yc small{font-size:13px;color:var(--mut)}.mst .yc small.up{color:var(--ok)}.mst .yc small.dn{color:var(--dn)}.q-0{--c:var(--stone)}.vs td.up{color:var(--ok)}.vs td.dn{color:var(--dn)}
+.rb i[class]{background:var(--c)}
 </style>
 <main><p id="note" hidden></p><div id="view"><p class="mut">Cargando tus datos…</p></div></main>
 </div>
@@ -213,18 +218,19 @@ summary{cursor:pointer;min-height:44px;display:flex;align-items:center;color:var
 <div id="sheet" hidden><div role="dialog" aria-modal="true" id="panel"></div></div>
 <div id="focus" role="dialog" aria-modal="true" aria-label="Modo foco" hidden></div>
 <div id="toast" role="status" hidden></div>
-<script src="config.js?v=c1227gen"></script>
+<script src="config.js?v=c1227guia"></script>
 <script src="vendor/supabase-2.45.4.js"></script>
-<script src="nube.js?v=c1227gen"></script>
-<script src="core.js?v=c1227gen"></script>
-<script src="pages.js?v=c1227gen"></script>
-<script src="panel.js?v=c1227gen"></script>
-<script src="graf.js?v=c1227gen"></script>
-<script src="entreno.js?v=c1227gen"></script>
-<script src="plan.js?v=c1227gen"></script>
-<script src="kms.js?v=c1227gen"></script>
-<script src="analisis.js?v=c1227gen"></script>
-<script src="forma.js?v=c1227gen"></script>
-<script src="app.js?v=c1227gen"></script>
+<script src="nube.js?v=c1227guia"></script>
+<script src="core.js?v=c1227guia"></script>
+<script src="pages.js?v=c1227guia"></script>
+<script src="panel.js?v=c1227guia"></script>
+<script src="graf.js?v=c1227guia"></script>
+<script src="entreno.js?v=c1227guia"></script>
+<script src="plan.js?v=c1227guia"></script>
+<script src="kms.js?v=c1227guia"></script>
+<script src="analisis.js?v=c1227guia"></script>
+<script src="forma.js?v=c1227guia"></script>
+<script src="guia.js?v=c1227guia"></script>
+<script src="app.js?v=c1227guia"></script>
 </body>
 </html>
