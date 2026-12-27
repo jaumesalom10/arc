@@ -131,10 +131,13 @@ function focusPaint() {
 const val = id => document.getElementById(id)?.value.trim() || '';
 const ACT = {
   tab: v => go(v), close: () => volver(), settings: () => go('ajustes'), unlink: v => { const m = {strava: ['strava', 'meta/strava'], gcal: ['gcal', 'meta/gcal'], cartera: ['sheets', 'meta/cartera'], biblio: ['', 'meta/biblio']}[v]; if (m[0]) save('meta/settings', {[m[0]]: false}); drop(m[1]); if (v === 'strava') stravaState = 'off'; if (v === 'gcal') calState = 'off'; if (v === 'cartera') sheetState = 'off'; refresh(true); toast('Desconectado'); }, cartera: () => syncCartera(true), gcal: () => syncCal(true), biblio: () => syncBiblio(), strava: () => syncStrava(true),
-  brain: () => { const txt = S.draft.brain || $('#brain')?.value || '', l = partir(txt); if (REC) { const r = REC; REC = null; S.mic = false; r.onresult = null; r.abort(); } if (!l.length) return toast('Escribe o dicta algo primero.'); const now = pad(NOW().getHours()) + ':' + pad(NOW().getMinutes()), at = NOW().getTime(), ids = [];
+  brain: v => { const txt = S.draft.brain || $('#brain')?.value || '', l = partir(txt); if (REC) { const r = REC; REC = null; S.mic = false; r.onresult = null; r.abort(); } if (!l.length) return toast('Escribe o dicta algo primero.'); const now = pad(NOW().getHours()) + ':' + pad(NOW().getMinutes()), at = NOW().getTime(), ids = [], una = v === 'hoy' && l.length === 1;
+    // En el General, una cosa suelta va directa: a hoy si no dice cuándo, o a su página con «peli:», «libro:»…
+    if (una && /^(peli|pel[ií]cula|libro|comida|compra|objetivo)\s*:/i.test(txt.trim())) { S.draft.brain = txt; return quick('brain'); }
     l.forEach((x, i) => { const p = parse(x), id = uid(), t = p.text.slice(0, llano(p.text + ' ').match(RELLENO)?.[0].length || 0), text = cap(p.text.slice(t.length) || p.text); ids.push(id);
       // «Llamar a las 9» dicho a las diez de la noche es para mañana.
-      save('tasks/' + id, {text, date: p.solo && p.time < now ? add(p.date, 1) : p.date, time: p.time, end: p.end, rep: p.rep, from: today(), at: at + i}); });
+      save('tasks/' + id, {text, date: p.solo && p.time < now ? add(p.date, 1) : p.date || (una && !p.rep ? today() : p.date), time: p.time, end: p.end, rep: p.rep, from: today(), at: at + i}); });
+    if (una) { const x = S.tasks[ids[0]]; toast(x.rep || (x.date && x.date !== today()) ? `Apuntado: ${cuando(x)}` : 'Apuntado'); return wipe('brain'); }
     S.draft.brain = ''; if ($('#brain')) $('#brain').value = ''; S.suelto = {ids, txt}; document.activeElement?.blur(); refresh(true); repartoSheet(); },
   mic: () => dictar(), sued: v => { S.suelto.sub = true; taskSheet(v); }, suex: v => { drop('tasks/' + v); refresh(true); repartoSheet(); },
   sueun: () => { const {ids, txt} = S.suelto; ids.forEach(id => S.tasks[id] && drop('tasks/' + id)); S.draft.brain = txt; closeSheet(); refresh(true); },

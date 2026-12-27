@@ -1,6 +1,6 @@
 # Arc
 
-Planificador personal: un General en mosaico y una página para cada parte del día a día (calendario semanal, entrenos, inversiones, lectura, películas, comida, cuerpo, objetivos) más las que se quieran crear.
+Planificador personal: un General (lo de hoy, los mínimos de la semana y el resto en pequeño) y una página para cada parte del día a día (calendario semanal, entrenos, inversiones, lectura, películas, comida, cuerpo, objetivos) más las que se quieran crear.
 
 - **Web:** GitHub Pages, archivos estáticos. Se instala como app y abre sin conexión.
 - **Datos:** Supabase, tabla `arc_items`, filas con `kind` `a3:*`. Las filas de la versión anterior siguen en la tabla y no se usan.

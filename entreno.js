@@ -164,18 +164,11 @@ function viewCarrera() {
   return `${caminoCard()}<div class="duo mt"><div>${versusCard()}${km}${zz.some(Boolean) ? card('Zonas de pulso al correr', '28 días', zones(zz)) : ''}${voCard()}</div><div>${pasadaCard()}${tiemposCard()}${ultimaCard()}${aPulsoCard()}</div></div>`;
 }
 
-/* ---------- La pieza del General ---------- */
-function entrenoTile() {
-  if (!acts().length) return tile('entrenos', '', `${big('Conectar')}<p>Lee tus entrenos de Garmin</p>`);
-  const t = today(), m = mon(t), l = entrenosDe(m), X = series(28), e = llegas(), c = carrera(), s = proxima();
-  return tile('entrenos', 'w ent', `<div class="en"><div class="st" style="gap:12px"><div class="k">${l.length} <small>de 3 esta semana</small></div><div class="ds">${[0,1,2,3,4,5,6].map(i => { const d = add(m, i), a = l.filter(x => x.t.startsWith(d)); return `<span class="${d === t ? 't0' : ''}"><i class="${a[0] ? 'c-' + TIPO(a[0].k) : ''}"></i>${DS[i][0]}</span>`; }).join('')}</div>${e ? `<p><i class="s${e.g} pt"></i><b>${e.t}</b></p>` : ''}<p>${s ? `${cap(days(diff(s.date, t)))}: ${esc(s.n)}` : `${num(kmWeek(m))} km corridos`}${c ? `<br>${diff(c.d, t)} días para la carrera` : ''}</p></div><div class="mn">${cuerpo(X, 28)}<p>28 días, fuerza</p></div></div>`);
-}
-
-/* ---------- Hábitos de la semana: una fila por hábito; casi todo se marca solo ---------- */
-function habTile() {
+/* ---------- Mínimos de la semana: hábitos y objetivos juntos. Casi todo se marca solo; lo que no se puede contar lleva una casilla ---------- */
+function minTile() {
   const t = today(), m = mon(t), ds = [0,1,2,3,4,5,6].map(i => add(m, i)), G = goals().filter(g => !g.done), hay = re => G.some(g => re.test(llano(g.amb || g.name))), mes = +t.slice(5, 7), sup = bd('cuerpo', 'supl'), ns = sup.items?.length || 0, R = [];
   const mano = (id, n, k) => ({n, k, id, f: d => day(d).h?.[id] ? 1 : 0});
-  R.push({n: 'Entrenar', k: 3, go: 'entrenos', f: d => actsOn(d).some(cuenta) ? 1 : 0});
+  R.push({n: 'Entrenar', k: 2, go: 'entrenos', f: d => actsOn(d).some(cuenta) ? 1 : 0});
   if (S.ra || ds.some(d => day(d).read)) R.push({n: 'Leer 10 páginas', k: 7, go: 'lectura', f: d => Math.min(1, pagesOn(d) / 10)});
   if (hay(/ingles/)) R.push(mano('ingles', 'Inglés, 20 min', 3));
   if (hay(/estudios/) && mes >= 2 && mes <= 5) R.push(mano('tfg', 'TFG, 45 min', 3));
@@ -183,5 +176,7 @@ function habTile() {
   if (ns) R.push({n: 'Suplementos', k: 7, go: 'cuerpo', f: d => sup.items.filter(x => sup.on?.[d]?.[x.id]).length / ns});
   habits().forEach(h => R.push(h.auto ? {n: h.name, k: h.n, go: 'hoy', f: d => marked(h, d) ? 1 : 0} : mano(h.id, h.name, h.n)));
   const rows = R.map(r => { const v = ds.map(d => d > t ? 0 : r.f(d)), n = v.filter(x => x === 1).length; return `<div class="hr0"><${r.go ? `button data-a="tab" data-v="${r.go}"` : 'span'} class="hn">${esc(r.n)}</${r.go ? 'button' : 'span'}>${ds.map((d, i) => { const c = `${v[i] === 1 ? 'on' : v[i] ? 'me' : ''} ${d === t ? 'hy' : ''} ${d > t ? 'fu' : ''}`; return r.id && d <= t ? `<button data-a="hd" data-v="${r.id}|${d}" aria-pressed="${v[i] === 1}" aria-label="${esc(r.n)}, ${DL[i]}" class="${c}"><i></i></button>` : `<span class="${c}" title="${esc(`${r.n}, ${DL[i]}`)}"><i></i></span>`; }).join('')}<b class="${n >= r.k ? 'up' : ''}">${n}/${r.k}</b></div>`; }).join('');
-  return `<section class="t c8 ht" data-t="hoy"><div class="tt">Hábitos de la semana</div><div class="hg"><div class="hr0 hh" aria-hidden="true"><span></span>${ds.map((d, i) => `<span class="${d === t ? 'hy' : ''}">${DS[i][0]}</span>`).join('')}<b></b></div>${rows}</div><p>Los redondos los marcas tú tocando el día. El resto se rellena solo; a medias, si te has quedado cerca.</p></section>`;
+  // Objetivos sin fila propia arriba. El TFG solo cuenta de febrero a mayo.
+  const G2 = weekly().filter(g => { const a = llano(g.amb || g.name); return !/deporte|salud|ingles|estudios/.test(a) && !(/lectura/.test(a) && R.some(r => r.go === 'lectura')); });
+  return `<section class="t f ht" data-t="objetivos"><button data-a="tab" data-v="objetivos">Mínimos de esta semana</button><div class="hg"><div class="hr0 hh" aria-hidden="true"><span></span>${ds.map((d, i) => `<span class="${d === t ? 'hy' : ''}">${DS[i][0]}</span>`).join('')}<b></b></div>${rows}</div>${G2.length ? `<ul class="li">${G2.map(g => `<li>${ck('gwk', `${g.id}|${m}|1`, g.wk?.[m] === true, `Mínimo cumplido esta semana: ${g.amb || g.name}`)}<button class="tx" data-a="tab" data-v="objetivos">${esc(mapName(g))}<small>${esc(g.min)}</small></button></li>`).join('')}</ul>` : ''}</section>`;
 }
