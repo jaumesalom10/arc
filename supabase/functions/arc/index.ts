@@ -3,7 +3,8 @@
 //  · los widgets del iPhone, con otro enlace privado (arc_private widget:<usuario>).
 import { createClient } from 'npm:@supabase/supabase-js@2.45.4';
 import ICAL from 'npm:ical.js@2.1.0';
-import { add, b64u, closing, dow, feed, icsHost, local, mon, morning, newKeys, night, pushHost, readIcs, seal, vapid } from './lib.js';
+import { add, b64u, closing, dow, feed, icsHost, local, mon, morning, newKeys, night, pushHost, readIcs, recovery, seal, sessions, vapid } from './lib.js';
+import { COLOR, consejo, molLista } from './consejo.js';
 
 import { csv, dirQuery, readDirs, readCartera, sheetTabs, GARMIN, INTERVALS, KEYS, garminActs, garminUrls, jwt, keepDays, keepList, readGarmin, readGarminActs, readIntervals, readIntervalsActs, readLetterboxd, rend } from './conectores.js';
 
@@ -162,36 +163,63 @@ const fits = (s: Any, a: Any) => s.k === 'run' ? a.k === 'Run' && a.s >= 1200 : 
 async function widget(req: Request, t: string) {
   if (!/^[\w-]{30,80}$/.test(t)) return wjson({error: 'no'}, 404);
   const {data: w} = await db.from('arc_private').select('id').like('id', 'widget:%').eq('v->>t', t).maybeSingle(); if (!w) return wjson({error: 'no'}, 404);
-  const user = String(w.id).slice(7);
+  const user = String(w.id).slice(7), one = async (kind: string, id: string) => (await db.from('arc_items').select('body').eq('user_id', user).eq('kind', 'a3:' + kind).eq('id', id).maybeSingle()).data?.body as Any;
   if (req.method === 'POST') {
     const q = await req.json().catch(() => ({})) as Any;
     if (q.plan) {
-      const key = String(q.plan), p = (await db.from('arc_items').select('body').eq('user_id', user).eq('kind', 'a3:meta').eq('id', 'plan').maybeSingle()).data?.body as Any;
+      const key = String(q.plan), p = await one('meta', 'plan');
       if (!/^\d{4}-\d\d-\d\d-\d{1,2}$/.test(key) || !p?.weeks?.find((x: Any) => x.m === key.slice(0, 10))?.s?.[+key.slice(11)]) return wjson({error: 'sesión'}, 404);
       const ok = {...p.ok}; if (q.undo) delete ok[key]; else ok[key] = true;
       await put(user, 'meta', 'plan', {...p, ok}); return wjson({ok: true, plan: key, done: !q.undo});
     }
-    const id = String(q.done || '');
-    const {data: r} = await db.from('arc_items').select('body').eq('user_id', user).eq('kind', 'a3:tasks').eq('id', id).maybeSingle(); if (!r) return wjson({error: 'tarea'}, 404);
-    const b = r.body as Any; if (b.rep?.length) return wjson({error: 'repetida'}, 400);
+    // Prioridad de la semana: reviews/<lunes>.pr[i].ok
+    if (q.prio != null) {
+      const m = String(q.mon || ''), i = +q.prio, r = /^\d{4}-\d\d-\d\d$/.test(m) ? await one('reviews', m) : null; if (!r?.pr?.[i]) return wjson({error: 'prioridad'}, 404);
+      await put(user, 'reviews', m, {...r, pr: r.pr.map((x: Any, j: number) => j === i ? {...x, ok: !q.undo} : x)}); return wjson({ok: true, prio: i, done: !q.undo});
+    }
+    // Mínimo hecho a mano (inglés o TFG): days/<fecha>.h[id], como la casilla de la app.
+    if (q.hab) {
+      const h = String(q.hab), dd = String(q.d || ''); if (!['ingles', 'tfg'].includes(h) || !/^\d{4}-\d\d-\d\d$/.test(dd)) return wjson({error: 'mínimo'}, 400);
+      const x = await one('days', dd) || {}; await put(user, 'days', dd, {...x, h: {...x.h, [h]: !q.undo}}); return wjson({ok: true, hab: h, done: !q.undo});
+    }
+    const id = String(q.done || ''), b = await one('tasks', id); if (!b) return wjson({error: 'tarea'}, 404);
+    if (b.rep?.length) return wjson({error: 'repetida'}, 400);
     await put(user, 'tasks', id, {...b, done: !q.undo, at: Date.now()}); return wjson({ok: true, id, done: !q.undo});
   }
   if (req.method !== 'GET') return wjson({error: 'método'}, 405);
-  const d = await rows(user, ['tasks', 'goals', 'meta']), tz = zone(d.meta.aviso?.tz), [today, hora] = local(new Date(), tz);
+  const d = await rows(user, ['tasks', 'goals', 'meta', 'days', 'reviews']), tz = zone(d.meta.aviso?.tz), [today, hora] = local(new Date(), tz), m0 = mon(today);
   const tasks = Object.entries(d.tasks as Record<string, Any>).map(([id, x]) => ({id, text: String(x.text || ''), date: x.date || null, time: x.time || null, top: !!x.top, rep: x.rep?.length ? x.rep : null, from: x.from || null, done: !!x.done}))
     .filter(x => x.rep ? true : !!x.date && x.date >= add(today, -14) && x.date <= add(today, 14)).sort((a, b) => ((a.date || '') + (a.time || '99')).localeCompare((b.date || '') + (b.time || '99'))).slice(0, 80);
   const goals = Object.entries(d.goals as Record<string, Any>).filter(([, g]) => !g.done).map(([id, g]) => ({id, amb: g.amb || '', min: g.min || '', ord: g.ord || 9, wk: g.wk || {}}));
-  const seen = new Set<string>(), acts = [...(d.meta.garmin?.acts || []), ...(d.meta.intervals?.acts || []), ...(d.meta.strava?.acts || [])]
-    .filter((a: Any) => typeof a?.t === 'string' && a.t >= add(today, -21) && a.s > 0)
-    .filter((a: Any) => { const k = a.t.slice(0, 16); if (seen.has(k)) return false; seen.add(k); return true; })
+  const all = [...(d.meta.garmin?.acts || []), ...(d.meta.intervals?.acts || []), ...(d.meta.strava?.acts || [])].filter((a: Any) => typeof a?.t === 'string' && a.s > 0), seen = new Set<string>();
+  const acts = all.filter((a: Any) => a.t >= add(today, -21)).filter((a: Any) => { const k = a.t.slice(0, 16); if (seen.has(k)) return false; seen.add(k); return true; })
     .sort((a: Any, b: Any) => b.t.localeCompare(a.t)).slice(0, 40).map((a: Any) => ({t: a.t, k: a.k, s: a.s, d: a.d || 0}));
   const p = d.meta.plan as Any, plan: Any[] = [];
   for (const wk of p?.weeks || []) (wk.s || []).forEach((s: Any, i: number) => {
-    const key = wk.m + '-' + i, date = p.mv?.[key] || add(wk.m, s.d); if (date < add(today, -1) || date > add(today, 7)) return;
-    plan.push({key, n: String(s.n || 'Entreno'), k: s.k === 'gym' ? 'gym' : 'run', km: s.km || null, min: s.min || null, date, done: !!p.ok?.[key], auto: acts.some((a: Any) => a.t.slice(0, 10) === date && fits(s, a))});
+    const key = wk.m + '-' + i, date = p.mv?.[key] || add(wk.m, s.d); if (date < (m0 < add(today, -1) ? m0 : add(today, -1)) || date > add(today, 7)) return;
+    plan.push({key, n: String(s.n || 'Entreno'), k: s.k === 'gym' ? 'gym' : 'run', km: s.km || null, min: s.min || null, date, done: !!p.ok?.[key], auto: acts.some((a: Any) => a.t.slice(0, 10) === date && fits(s, a)), race: !!s.race});
   });
   plan.sort((a, b) => a.date.localeCompare(b.date));
-  return wjson({today, hora, tz, tasks, goals, acts, plan: plan.slice(0, 20)});
+  // Semáforo de hoy, el mismo del aviso de la mañana: color, por qué y qué cambiar de cada sesión.
+  let luz: Any = null; try {
+    const rec = recovery(d, today); if (rec) { const run = sessions(p, today), mol = molLista(d.days?.[today]?.mol), C = run.map((s: Any) => ({key: s.key, ...consejo(s, rec.g, mol)})), g = Math.max(rec.g, ...C.map((c: Any) => c.g));
+      luz = {g, c: COLOR[g], why: [...rec.why, ...mol.map((x: Any) => `${x.n > 1 ? 'te duele' : 'te molesta'} ${x.t}`)].slice(0, 3), s: C.map((c: Any) => ({key: c.key, g: c.g, t: c.t})), sleep: rec.h || null}; }
+  } catch (e) { console.warn('widget luz', e instanceof Error ? e.message : ''); }
+  // Preparación para la maratón, como «Tu preparación» de la pestaña Plan: km y tiradas largas de 10 semanas contra lo que pide el plan.
+  let prepa: Any = null; try {
+    if (p?.date && p.date >= today && p.km >= 15 && p.weeks?.length) {
+      const L = p.weeks.flatMap((w: Any) => w.s.map((s: Any, i: number) => ({k: s.k, km: +s.km || 0, d: p.mv?.[w.m + '-' + i] || add(w.m, s.d)}))).filter((s: Any) => s.k === 'run' && s.km && s.d < p.date);
+      // Como acts() de la app: Strava, más lo de Garmin (o Intervals) y su historia que no coincida a 12 min con una de Strava.
+      const T = (x: Any) => Date.parse(String(x.t).slice(0, 16) + 'Z'), sv = (d.meta.strava?.acts || []) as Any[], gs = d.meta.garmin?.acts ? d.meta.garmin : d.meta.intervals, gl = [...(gs?.acts || []), ...(d.meta.garmin?.acts ? (d.meta.historia?.acts || []).filter((x: Any) => !gs.acts.some((y: Any) => y.id === x.id)) : [])];
+      const R = [...sv, ...gl.filter((x: Any) => x?.t && !sv.some(y => y?.t && Math.abs(T(y) - T(x)) <= 72e4))].filter((a: Any) => typeof a?.t === 'string' && /Run/.test(a.k || '') && a.d > 0).map((a: Any) => ({km: a.d, d: a.t.slice(0, 10)}));
+      const mide = (l: Any[], dd: string) => { const x = l.filter(s => s.d <= dd && s.d > add(dd, -70)).map(s => s.km).sort((a, b) => b - a), top = x.slice(0, 3); return {km: x.reduce((a, b) => a + b, 0), lg: top.reduce((a, b) => a + b, 0)}; };
+      const F = mide(L, p.date), ini = p.weeks[0].m;
+      if (F.km) { const nota = (x: Any) => 100 * (2 / 3 * Math.min(1, x.km / F.km) + 1 / 3 * Math.min(1, x.lg / F.lg)); prepa = {v: Math.round(nota(mide(R, today))), e: Math.round(nota(mide([...R.filter(s => s.d < ini), ...L.filter((s: Any) => s.d < today)], today))), date: p.date, km: p.km}; }
+    }
+  } catch (e) { console.warn('widget prepa', e instanceof Error ? e.message : ''); }
+  const prios = ((d.reviews?.[m0]?.pr || []) as Any[]).slice(0, 3).map((x: Any) => ({t: String(x.t || ''), ok: !!x.ok}));
+  const hab: Any = {}; for (let i = 0; i < 7; i++) { const dd = add(m0, i), h = d.days?.[dd]?.h; if (h?.ingles || h?.tfg) hab[dd] = {ingles: !!h.ingles, tfg: !!h.tfg}; }
+  return wjson({today, hora, tz, tasks, goals, acts, plan: plan.slice(0, 24), luz, prepa, prios, mon: m0, hab});
 }
 
 Deno.serve(async req => {
