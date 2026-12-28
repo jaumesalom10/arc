@@ -57,8 +57,8 @@ function llegas() {
   return {d, L, g, t: ['Luz verde', 'Entrena, sin apretar', 'Hoy, suave o descanso'][g], x: [q < .8 ? 'Estás descansado. Como vienes de unos días flojos, empieza con algo corto y fácil.' : 'Buen día para la sesión fuerte de la semana.', 'Haz lo que toque, pero baja un punto la intensidad.', 'Un paseo, movilidad o un rodaje muy corto suman igual.'][g]};
 }
 function llegasCard() {
-  const e = llegas(); if (!e) return '';
-  return `<section class="card lg0 g${e.g}"><header><h2>Cómo llegas hoy</h2><span>${e.d === today() ? 'noche de hoy' : `noche del ${fd(e.d)}`}</span></header><div><div class="k0">${e.t}</div><p class="mut">${e.x}</p></div><ul class="sg">${e.L.map(x => `<li><i class="s${x.mal}"></i><div><b>${x.n}</b><p>${x.x}</p></div><span>${x.v}</span></li>`).join('')}</ul><p class="mut sm">Orientación hecha con tus datos, no es un consejo médico.</p></section>`;
+  const e = llegas(), z = semaforo(); if (!e) return '';
+  return `<section class="card lg0 g${e.g}"><header><h2>Cómo llegas hoy</h2><span>${e.d === today() ? 'noche de hoy' : `noche del ${fd(e.d)}`}</span></header><div><div class="k0">${e.t}</div><p class="mut">${z.libre || z.hecho ? e.x : semTxt(z)}</p>${molDe(today()).length ? `<p class="mut sm">Cuenta que ${esc(juntaY(molDe(today()).map(m => `${m.n > 1 ? 'te duele' : 'te molesta'} ${m.t}`)))}.</p>` : ''}</div><ul class="sg">${e.L.map(x => `<li><i class="s${x.mal}"></i><div><b>${x.n}</b><p>${x.x}</p></div><span>${x.v}</span></li>`).join('')}</ul><p class="mut sm">Orientación hecha con tus datos, no es un consejo médico.</p></section>`;
 }
 
 /* ---------- Lo que toca: la próxima sesión del plan, con sus bloques ---------- */

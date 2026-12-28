@@ -1,4 +1,5 @@
 // Arc: piezas puras del servidor (push cifrado, lectura de calendarios .ics, plan de mañana y calendario de salida).
+import { COLOR, consejo, juntaY, molLista, relojParado, sueno7 } from './consejo.js';
 const te = new TextEncoder();
 export const b64u = b => btoa(String.fromCharCode(...new Uint8Array(b))).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
 export const unb64u = s => Uint8Array.from(atob(s.replace(/-/g, '+').replace(/_/g, '/')), c => c.charCodeAt(0));
@@ -85,16 +86,24 @@ export function night(meta, today) {
   const v = (k, d) => zd(d)[k] ?? (mv(d)[k] == null || aj[k] == null ? null : mv(d)[k] + aj[k]);
   return d => ({h: zd(d).h ?? mv(d).h ?? null, vfc: v('vfc', d), fc: v('fc', d), dos: zd(d).h && mv(d).h && Math.abs(zd(d).h - mv(d).h) > 1.5 ? [zd(d).h, mv(d).h] : null});
 }
+// Carga de los últimos 7 días contra la media del mes, con el mismo corte que la app: 1 si ha subido un 30 %, 2 si un 50 %.
+function carga(meta, today) { const ef = n => (meta?.garmin?.acts || []).filter(a => a.t?.slice(0, 10) > add(today, -n) && a.t.slice(0, 10) <= today).reduce((s, a) => s + (a.l || 0), 0), ch = ef(28) / 4, q = ch >= 22 ? ef(7) / ch : 1; return q > 1.5 ? 2 : q > 1.3 ? 1 : 0; }
+/** Semáforo de la mañana: color, por qué y qué cambiar de la sesión de hoy. Las molestias de hoy cuentan; las de ayer solo se preguntan. */
+export function light(data, today, rec, run) {
+  const mol = molLista(data.days?.[today]?.mol), C = run.map(s => consejo(s, rec.g, mol)), g = Math.max(rec.g, ...C.map(c => c.g)), why = [...rec.why, ...mol.map(m => `${m.n > 1 ? 'te duele' : 'te molesta'} ${m.t}`)];
+  return `${COLOR[g]}${g && why.length ? ` (${juntaY(why)})` : ''}. ${run.length ? C.map((c, i) => (run.length > 1 ? run[i].n + ': ' : '') + c.t).join(' ') : g ? 'Hoy no hay entreno en el plan: descansa.' : 'Hoy no hay entreno en el plan.'}`;
+}
 export function recovery(data, today) {
   const f = night(data.meta || {}, today), r = f(today); if (!r.h && !r.vfc && !r.fc) return null;
   const m28 = k => { const l = Array.from({length: 28}, (_, i) => f(add(today, -i - 1))[k]).filter(x => x != null); return l.length >= 7 ? avg(l) : null; };
   // Una mala racha engaña a la media del mes: también se mira tu normal del último año.
   const racha = (k, s) => { const w = i => { const l = Array.from({length: 7}, (_, j) => f(add(today, -i - j))[k]).filter(x => x != null); return l.length >= 3 ? avg(l) : null; }, y = Array.from({length: 365}, (_, i) => w(i + 28)).filter(x => x != null).sort((a, b) => a - b); if (y.length < 20) return false; const c = y[Math.round((y.length - 1) * (s < 0 ? .1 : .9))]; return [0, 1, 2, 3, 4].every(i => { const x = w(i); return x != null && (s < 0 ? x < c : x > c); }); };
   const mv = m28('vfc'), mf = m28('fc'), a = r.vfc && mv ? r.vfc / mv : null, b = r.fc && mf ? r.fc - mf : null, rv = racha('vfc', -1), rf = racha('fc', 1);
-  const pv = a == null ? 0 : a < .85 ? 2 : a < .93 ? 1 : rv ? 1 : 0, pf = b == null ? 0 : b >= 6 ? 2 : b >= 3 ? 1 : rf ? 1 : 0, ps = !r.h ? 0 : r.dos ? 1 : r.h < 6 ? 2 : r.h < 7 ? 1 : 0, p = pv + pf + ps - (rv && rf && pv && pf ? 1 : 0), g = p >= 4 ? 2 : p >= 2 ? 1 : 0;
+  const pv = a == null ? 0 : a < .85 ? 2 : a < .93 ? 1 : rv ? 1 : 0, pf = b == null ? 0 : b >= 6 ? 2 : b >= 3 ? 1 : rf ? 1 : 0, ps = !r.h ? 0 : r.dos ? 1 : r.h < 6 ? 2 : r.h < 7 ? 1 : 0, pc = carga(data.meta, today), b0 = data.days?.[today]?.body || {}, HK = ['s', 'f', 'e', 'd'], hz = HK.every(k => b0[k]) ? HK.reduce((s, k) => s + b0[k], 0) : 0, pt = hz >= 20 ? 2 : hz >= 15 ? 1 : 0, p = pv + pf + ps + pc + pt - (rv && rf && pv && pf ? 1 : 0), g = p >= 4 ? 2 : p >= 2 ? 1 : 0;
   const why = [pv && 'variabilidad baja', pf && 'pulso alto'].filter(Boolean), sin = a == null && b == null;
   const sleep = r.dos ? `Sueño: ${hm(r.dos[0] * 60)} según el Amazfit y ${hm(r.dos[1] * 60)} según el Garmin.` : r.h ? `Has dormido ${hm(r.h * 60)}${ps === 2 ? ', poco' : ps ? ', algo corto' : ', bien'}.` : '', w = why.length ? ` (${why.join(', ')})` : '';
-  return {g, h: r.h, text: [sleep, sin ? '' : ['Te estás recuperando bien.', `Recuperación justa${w}: entrena sin apretar.`, `Recuperación floja${w}: hoy, suave o descanso.`][g]].filter(Boolean).join(' ')};
+  const s7 = sueno7(Array.from({length: 7}, (_, i) => f(add(today, -i)).h)), semana = s7 && s7.falta >= 4 ? `En las últimas ${s7.n} noches te faltan ${hm(s7.falta * 60)} para llegar a 7 h de media.` : '';
+  return {g, h: r.h, sleep, semana, why: [ps && !r.dos && 'sueño corto', ps && r.dos && 'los relojes no coinciden en el sueño', ...why, pc && 'semana cargada', pt && 'te notas cargado'].filter(Boolean), text: [sleep, sin ? '' : ['Te estás recuperando bien.', `Recuperación justa${w}: entrena sin apretar.`, `Recuperación floja${w}: hoy, suave o descanso.`][g]].filter(Boolean).join(' ')};
 }
 /** Último día con algo apuntado o entrenado. La lectura llega por meta/pulso, que escribe la app. */
 export function lastTouch(data, today) {
@@ -114,20 +123,23 @@ export function short(data, d, today, from = 0) {
   let p = a, free = 0; for (const [x, y] of oc) { if (x > p) free += Math.max(0, Math.min(x, b) - p); p = Math.max(p, y); } free += Math.max(0, b - p);
   return Math.max(0, mine.filter(t => !fixed(t)).reduce((s, t) => s + took(t), 0) + sessions(data.meta?.plan, d).reduce((s, x) => s + sesMin(x), 0) - free);
 }
-export function morning(data, today) {
+export function morning(data, today, now = Date.now()) {
   const T = Object.values(data.tasks || {}), ev = (data.meta?.gcal?.ev || []).filter(e => e.d === today), rec = recovery(data, today), CL = /\b(clases?|universidad|uni|facultad)\b/i, n1 = +today.slice(8) === 1;
   if (idle(data, today) >= 4 && data.meta?.vuelta?.d !== today) return {title: 'Hoy, solo una cosa', body: ['Lee 10 minutos o sal a andar. Lo atrasado está apartado, no se ha borrado nada.', rec?.text].filter(Boolean).join('\n'), url: '#general'};
-  const mine = T.filter(t => t.rep ? t.rep.includes(dow(today)) && (t.from || '') <= today && !t.on?.[today] : t.date === today && !t.done), late = T.filter(t => !t.rep && !t.done && t.date && t.date < today), run = sessions(data.meta?.plan, today);
+  const body0 = [], mine = T.filter(t => t.rep ? t.rep.includes(dow(today)) && (t.from || '') <= today && !t.on?.[today] : t.date === today && !t.done), late = T.filter(t => !t.rep && !t.done && t.date && t.date < today), run = sessions(data.meta?.plan, today);
   const fixed = [...ev.filter(e => e.h).map(e => ({h: e.h, f: e.f, t: e.t})), ...mine.filter(t => t.time).map(t => ({h: t.time, f: t.end > t.time ? t.end : null, t: t.text}))].sort((a, b) => a.h.localeCompare(b.h)), cl = fixed.filter(x => CL.test(x.t) && x.f), rest = fixed.filter(x => !cl.includes(x));
-  const list = [...ev.filter(e => !e.h).map(e => e.t), ...rest.map(x => `${x.h} ${x.t}`), ...run.map(s => s.n + (s.km ? `, ${num(s.km)} km` : '')), ...mine.filter(t => !t.time).sort((a, b) => !!b.top - !!a.top).map(t => t.text)], n = list.length + cl.length, body = [];
+  if (rec) body0.push(light(data, today, rec, run), [rec.sleep, rec.semana].filter(Boolean).join(' '));
+  const list = [...ev.filter(e => !e.h).map(e => e.t), ...rest.map(x => `${x.h} ${x.t}`), ...run.map(s => s.n + (s.km ? `, ${num(s.km)} km` : '')), ...mine.filter(t => !t.time).sort((a, b) => !!b.top - !!a.top).map(t => t.text)], n = list.length + cl.length, body = body0.filter(Boolean);
   if (cl.length) body.push(`Clase de ${cl[0].h} a ${cl.map(x => x.f).sort().at(-1)}`);
   body.push(...list.slice(0, 5).map(x => '· ' + x)); if (list.length > 5) body.push(`y ${list.length - 5} más`);
   if (late.length) body.push(`${late.length} ${late.length === 1 ? 'atrasada' : 'atrasadas'}: ${(late.find(t => t.top) || late[0]).text}`);
   const due = Object.values(data.goals || {}).flatMap(g => [...(g.done ? [] : [{t: g.name, d: g.due}]), ...(g.steps || []).filter(s => !s.ok).map(s => ({t: s.t, d: s.due}))]).filter(x => x.d && x.d >= today && x.d <= add(today, 2) && !mine.some(t => t.text === x.t)); due.slice(0, 2).forEach(x => body.push(`Vence ${x.d === today ? 'hoy' : 'el ' + DL[dow(x.d)]}: ${x.t}`));
   const f = short(data, today, today); if (f >= 10) body.push(`Ojo: no te cabe todo, te faltan ${hm(f)}.`);
-  body.push(rec?.text || 'El reloj aún no ha mandado tu noche.'); if (n1) body.push('Ya tienes el resumen del mes pasado en el General.');
-  const b = data.days?.[today]?.body || {}, test = !['s', 'f', 'e', 'd'].every(k => b[k]);
-  return {title: n ? `${dayName(today)}: ${n} ${n === 1 ? 'cosa' : 'cosas'}` : `${dayName(today)}: día libre`, body: [...body, ...(test ? ['Toca y dime cómo estás, son cuatro toques.'] : [])].join('\n'), url: test ? '#test' : '#general'};
+  // Reloj parado: se avisa el segundo día, el cuarto y luego cada siete, para no repetirlo cada mañana. Sin variabilidad, desde la tercera noche.
+  const par = relojParado(data.meta || {}, today, now).filter(x => x.vfc ? x.dias === 3 || x.dias % 7 === 0 : x.dias === 2 || x.dias === 4 || x.dias % 7 === 0); par.forEach(x => body.push(`${x.t} ${x.q}`));
+  if (!rec && !par.length) body.push('El reloj aún no ha mandado tu noche.'); if (n1) body.push('Ya tienes el resumen del mes pasado en el General.');
+  const b = data.days?.[today]?.body || {}, test = !['s', 'f', 'e', 'd'].every(k => b[k]), ay = data.days?.[today]?.mol ? [] : molLista(data.days?.[add(today, -1)]?.mol);
+  return {title: n ? `${dayName(today)}: ${n} ${n === 1 ? 'cosa' : 'cosas'}` : `${dayName(today)}: día libre`, body: [...body, ...(test ? [ay.length ? `Toca, haz el test y dime si te sigue molestando ${juntaY(ay.map(m => m.t))}.` : 'Toca y dime cómo estás, son cuatro toques.'] : [])].join('\n'), url: test ? '#test' : '#general'};
 }
 export function closing(data, today) {
   const T = Object.values(data.tasks || {}), left = T.filter(t => t.rep ? t.rep.includes(dow(today)) && (t.from || '') <= today && !t.on?.[today] : !t.done && t.date && t.date <= today).sort((a, b) => (b.date || '9').localeCompare(a.date || '9') || !!b.top - !!a.top), run = sessions(data.meta?.plan, today).filter(s => !(data.meta?.garmin?.acts || []).some(a => a.t?.slice(0, 10) === today && (s.k === 'run' ? /Run/.test(a.k) && a.s >= 1200 : /Weight|HighInt|Workout|Crossfit/.test(a.k || '') && a.s >= 480)));

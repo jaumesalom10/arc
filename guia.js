@@ -136,7 +136,7 @@ function cierreHaz(v, dia) {
 /* Avisos de encima de las tareas de hoy. */
 function avisosHoy() {
   const n = atrasadas().length, l = tasksOn(today()).filter(x => !x.ok).length, h = NOW().getHours();
-  return cabeAviso() + (n > 2 ? `<div class="avz"><p><b>${n} atrasadas.</b> Decide qué haces con cada una.</p><button class="btn" data-a="cierre" data-v="atras">Repasar</button></div>` : (h >= 21 || h < 5) && l ? '<div class="row"><button class="btn" data-a="cierre" data-v="dia">Cerrar el día</button></div>' : '');
+  return paradoAviso() + cabeAviso() + (n > 2 ? `<div class="avz"><p><b>${n} atrasadas.</b> Decide qué haces con cada una.</p><button class="btn" data-a="cierre" data-v="atras">Repasar</button></div>` : (h >= 21 || h < 5) && l ? '<div class="row"><button class="btn" data-a="cierre" data-v="dia">Cerrar el día</button></div>' : '');
 }
 
 /* ---- Modo vuelta: tras 4 días sin tocar nada, una sola cosa fácil ---- */
@@ -231,6 +231,37 @@ function testSheet() {
   sheet(`<h2>¿Cómo estás hoy?</h2><p class="mut">${n ? `${n} de 4` : 'Un toque en cada una'}. El 1 es lo mejor y el 7 lo peor.</p>${HQ.map(([k, q, lo, hi]) => `<div class="st" style="gap:6px"><b class="sm">${q}</b><div class="sev">${[1, 2, 3, 4, 5, 6, 7].map(x => `<button data-a="test" data-v="${k}|${x}" aria-pressed="${b[k] === x}" aria-label="${q}: ${x} de 7">${x}</button>`).join('')}</div><div class="row sp mut" style="font-size:13px"><span>1 ${lo}</span><span>7 ${hi}</span></div></div>`).join('')}<button class="btn" data-a="close" style="justify-self:start">Ahora no</button>`);
 }
 
+/* ---- Molestias: un toque es «molesta», dos es «duele» y tres lo quita. Se guardan en days.<día>.mol ---- */
+const MOLN = {rodilla: 'Rodilla', gemelo: 'Gemelo', aquiles: 'Aquiles', pie: 'Pie', muslo: 'Muslo', cadera: 'Cadera', espalda: 'Espalda', hombro: 'Hombro', brazo: 'Codo o muñeca'};
+const molDe = d => molLista(day(d).mol), molDice = l => juntaY(l.map(m => m.t));
+function molBox(d) {
+  const M = day(d).mol || {}, hoy = molDe(d), ayer = molDe(add(d, -1)).filter(m => M[m.z] == null), largo = hoy.map(m => ({...m, k: Array.from({length: 7}, (_, i) => day(add(d, -i)).mol?.[m.z] > 0).filter(Boolean).length})).filter(m => m.k >= 3);
+  return `<div class="chips mol">${Object.entries(MOLN).map(([z, n]) => `<button class="chip m${M[z] || 0}" data-a="mol" data-v="${d}|${z}" aria-pressed="${!!M[z]}">${n}${M[z] ? `<small>${M[z] > 1 ? 'duele' : 'molesta'}</small>` : ''}</button>`).join('')}</div>
+  ${ayer.length ? `<div class="row sp nw"><p class="sm">El día anterior: ${molDice(ayer)}.</p><button class="btn" data-a="molsi" data-v="${d}" style="flex:none">Sigue igual</button></div>` : ''}${largo.map(m => `<p class="sm">Llevas ${m.k} de los últimos 7 días con ${m.t}. Si no afloja o te cambia la forma de pisar, que lo vea un fisio.</p>`).join('')}
+  <p class="mut sm">Un toque, molesta. Dos, duele. Tres, lo quitas.</p>`;
+}
+
+/* ---- Semáforo de entreno: la recuperación, el test y las molestias, aplicados a la sesión de hoy. Solo sugiere ---- */
+const PORQUE = {Sueño: 'sueño corto', 'Variabilidad (VFC)': 'variabilidad baja', 'Pulso en reposo': 'pulso alto', 'Carga de la semana': 'semana cargada', 'Cómo te notas': 'te notas cargado'};
+function semaforo() {
+  const e = llegas(), t = today(), mol = molDe(t), P = sesHoy(), C = P.filter(s => !s.ok).map(s => ({s, ...consejo(s, e?.g || 0, mol)})); if (!e && !mol.length) return null;
+  const r = [...(e?.L || []).filter(x => x.mal).map(x => PORQUE[x.n]), ...mol.map(m => `${m.n > 1 ? 'te duele' : 'te molesta'} ${m.t}`)].filter(Boolean);
+  return {g: Math.max(e?.g || 0, ...C.map(c => c.g)), r, C, hecho: P.length > 0 && !C.length, libre: !P.length, viejo: e && e.d !== t, test: hooper(t) != null};
+}
+function semTxt(x) { return x.hecho ? 'El entreno de hoy ya está hecho.' : x.libre ? (x.g ? 'Hoy no hay entreno en el plan. Mejor así: descansa.' : 'Hoy no hay entreno en el plan.') : x.C.map(c => (x.C.length > 1 ? `<b>${esc(c.s.n)}:</b> ` : '') + esc(c.t)).join('<br>'); }
+function semBloque(btn = true) {
+  const x = semaforo(); if (!x) return '';
+  return `<div class="smf g${x.g}"><i aria-hidden="true"></i><div class="st" style="gap:4px"><b>${COLOR[x.g]}${x.g && x.r.length ? `<small>${esc(juntaY(x.r))}</small>` : ''}</b><p>${semTxt(x)}</p>${x.viejo ? `<p class="mut sm">Con la noche anterior: la de hoy aún no ha llegado.</p>` : ''}${btn && !x.hecho ? `<button class="lk sm" data-a="testv" style="justify-self:start">${x.test ? '¿Te molesta algo?' : 'Hacer el test, cuatro toques'}</button>` : ''}</div></div>`;
+}
+function testListo() {
+  const h = hooper(today());
+  sheet(`<h2>¿Te molesta algo?</h2><p class="mut">${h == null ? '' : testFin(h)} Si no te molesta nada, dale a Listo.</p>${molBox(today())}${semBloque(false)}<div class="row"><button class="btn p" data-a="close">Listo</button><button class="btn" data-a="testre">Corregir el test</button></div>`);
+}
+
+/* ---- Datos parados: el Garmin o el Amazfit llevan más de un día sin llegar ---- */
+const parados = () => S.listo === false ? [] : relojParado(S.meta, today(), +NOW());
+const paradoAviso = () => parados().map(x => `<div class="avz"><p><b>${esc(x.t)}</b> ${esc(x.q)}</p><div class="row nw">${/Conectores/.test(x.q) ? '<button class="btn" data-a="tab" data-v="conectores">Conectores</button>' : ''}<button class="btn" data-a="parx" data-v="${esc(x.k)}">Ya lo sé</button></div></div>`).join('');
+
 /* ---- Apuntar por voz desde el iPhone: un atajo manda lo dictado a la función arc-extra ---- */
 async function vozOn(nuevo) {
   if (nuevo && !confirm('El enlace de ahora dejará de funcionar y tendrás que pegar el nuevo en el atajo. ¿Seguir?')) return;
@@ -298,7 +329,11 @@ const GACT = {
   prsave: v => { const old = prios(v), L = [0, 1, 2].map(i => val('pr-' + i)).filter(Boolean); save('reviews/' + v, {pr: L.map(t => ({t, ok: !!old.find(x => x.t === t)?.ok}))}); closeSheet(); refresh(true); toast(L.length ? 'Guardadas. Salen arriba en el General.' : 'Sin prioridades.'); },
   pridea: (v, e) => { const x = [0, 1, 2].map(i => $('#pr-' + i)).find(q => !q.value.trim()); if (!x) return toast('Ya tienes tres. Borra una para cambiarla.'); x.value = e.textContent; e.remove(); },
   cxa: () => { const n = dec((val('cx-v') || '').replace(/\.(?=\d{3})/g, '')), d = val('cx-d'); if (!(n > 0)) return toast('Pon cuánto.'); if (!d) return toast('Pon la fecha.'); save('meta/camino', {x: {[uid()]: {v: n, d}}}); refresh(true); toast(d > today() ? 'Sumada a la previsión' : 'Apuntada'); }, cxd: v => { save('meta/camino', {x: {[v]: null}}); refresh(true); },
-  test: v => { const [k, n] = v.split('|'); save('days/' + today(), {body: {[k]: +n}}); const h = hooper(today()); refresh(true); if (h == null) return testSheet(); closeSheet(); toast(testFin(h)); },
+  test: v => { const [k, n] = v.split('|'); save('days/' + today(), {body: {[k]: +n}}); const h = hooper(today()); refresh(true); return h == null ? testSheet() : testListo(); },
+  testv: () => hooper(today()) == null ? testSheet() : testListo(), testre: () => testSheet(),
+  mol: v => { const [d, z] = v.split('|'), n = ((day(d).mol?.[z] || 0) + 1) % 3, s = !$('#sheet').hidden; save('days/' + d, {mol: {[z]: n}}); refresh(true); if (s) testListo(); },
+  molsi: d => { const s = !$('#sheet').hidden, o = {}; molDe(add(d, -1)).forEach(m => { if (day(d).mol?.[m.z] == null) o[m.z] = m.n; }); save('days/' + d, {mol: o}); refresh(true); if (s) testListo(); },
+  parx: k => { save('meta/settings', {par: {[k]: today()}}); refresh(true); },
   repv: () => repartoSheetC(), reps: () => { const o = {}; for (const k in GRUPO) { const n = dec(val('rp-' + k) || '0'); if (n == null || n < 0) return toast('Revisa los porcentajes.'); o[k] = n; } const s = Object.values(o).reduce((a, x) => a + x, 0); if (Math.abs(s - 100) > .5) return toast(`Suman ${num(s)}. Tienen que sumar 100.`); save('meta/reparto', {o}); closeSheet(); refresh(true); },
   vozon: v => vozOn(!!v), vozcp: async () => { try { await navigator.clipboard.writeText(S.voz); toast('Enlace copiado'); } catch (e) { toast('No se ha podido copiar. Mantén pulsado el enlace.'); } }, copia: () => copia(),
   acamino: () => { go('inversiones'); $('#camino')?.scrollIntoView({block: 'start'}); }, mesv: v => mesSheet(v), imp: v => { S.imp = v; refresh(true); },

@@ -1,6 +1,6 @@
 // Arc: piezas sueltas, aparte de la función `arc` para no tocar avisos, calendario ni widgets.
 //  · ?v=<enlace privado>: apunta lo dictado desde un atajo del iPhone (arc_private voz:<usuario>). Solo escribe tareas, no enseña nada.
-//  · con la sesión de la persona: {a:'voz'} da ese enlace e {a:'indices'} trae los cierres del S&P 500 y del MSCI World.
+//  · con la sesión de la persona: {a:'voz'} da ese enlace e {a:'indices'} trae los cierres del S&P 500 y del MSCI World; {a:'dividendos'}, lo repartido por cada empresa.
 import { createClient } from 'npm:@supabase/supabase-js@2.45.4';
 import { apuntes } from './texto.js';
 
@@ -47,6 +47,18 @@ async function indices(user: string) {
   await guardar(user, 'meta', 'indices', {...out, at: Date.now()}); return {n: Object.keys(out.sp).length};
 }
 
+// Dividendos ya repartidos por cada empresa de la cartera (los fondos no reparten). El próximo cobro lo calcula la app.
+async function dividendos(user: string) {
+  const c = await meta(user, 'cartera'), old = await meta(user, 'divs') || {}, v: Any = {}, tks = [...new Set(((c?.pos || []) as Any[]).filter(p => !/etf|fondo|fund|índice/i.test(p.sec || '') && !/\b(etf|ucits)\b/i.test(p.n || '')).map(p => String(p.tk || '')))].filter(t => /^[A-Z0-9][A-Z0-9.-]{0,11}$/.test(t)).slice(0, 40);
+  await Promise.all(tks.map(async t => {
+    try {
+      const r = await fetch(`https://query1.finance.yahoo.com/v8/finance/chart/${encodeURIComponent(t)}?range=15mo&interval=1mo&events=div`, {headers: {'User-Agent': 'Mozilla/5.0', Accept: 'application/json'}, signal: AbortSignal.timeout(20000)}); if (!r.ok) throw new Error('estado ' + r.status);
+      const x = (await r.json()).chart?.result?.[0]; if (!x) throw new Error('vacío'); v[t] = Object.values(x.events?.dividends || {}).filter((e: Any) => e.amount > 0).map((e: Any) => [new Date(e.date * 1000).toISOString().slice(0, 10), e.amount]).sort();
+    } catch (e) { console.warn('dividendos', t, e instanceof Error ? e.message : ''); if (old.v?.[t]) v[t] = old.v[t]; }
+  }));
+  if (tks.length && !Object.keys(v).length) throw new Error('dividendos'); await guardar(user, 'meta', 'divs', {v, at: Date.now()}); return {n: Object.values(v).filter((l: Any) => l.length).length};
+}
+
 Deno.serve(async req => {
   const v = new URL(req.url).searchParams.get('v');
   try {
@@ -57,6 +69,7 @@ Deno.serve(async req => {
     const q = await req.json().catch(() => ({})) as Any;
     if (q.a === 'voz') { const id = 'voz:' + user.id, old = (await db.from('arc_private').select('v').eq('id', id).maybeSingle()).data?.v as Any; if (old?.t && !q.nuevo) return json({t: old.t}); const t = nuevo(), {error} = await db.from('arc_private').upsert({id, v: {t}}); if (error) throw error; return json({t}); }
     if (q.a === 'indices') return json(await indices(user.id));
+    if (q.a === 'dividendos') return json(await dividendos(user.id));
     return json({error: 'acción'}, 400);
   } catch (e) { console.error(e instanceof Error ? e.message : 'error'); return v != null ? dice('No se ha podido apuntar. Prueba otra vez.', 500) : json({error: 'servidor'}, 500); }
 });

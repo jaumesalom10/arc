@@ -56,3 +56,25 @@ function rivalCard() {
   const [a, b, c] = [r.yo, r.sp, r.ms].map(x => x.at(-1)), d = a - b, e = a - c, fr = x => Math.abs(x) < .3 ? 'igual que' : `${num(Math.abs(x))} puntos por ${x > 0 ? 'encima' : 'debajo'} de`;
   return h(`<div class="facts f3">${[[a, 'tu cartera'], [b, 'S&amp;P 500'], [c, 'MSCI World']].map(([x, t]) => `<div><b class="${x >= 0 ? 'up' : 'dn'}">${pct(x)}</b><span>${t}</span></div>`).join('')}</div><p>Vas ${fr(d)}l S&amp;P 500 y ${fr(e)}l MSCI World.${n < 90 ? ' Es poco tiempo para sacar conclusiones.' : ''}</p>`.replaceAll('quel ', 'que el ') + leyenda([['q-a', 'Tu cartera'], ['q-b', 'S&amp;P 500'], ['q-c', 'MSCI World']]) + graf('rival', {xs: r.xs, s: [{n: 'Tu cartera', v: r.yo, c: 'q-a'}, {n: 'S&P 500', v: r.sp, c: 'q-b'}, {n: 'MSCI World', v: r.ms, c: 'q-c'}], fy: x => num(x) + ' %', h: 160, lab: 'Tu cartera, el S&P 500 y el MSCI World'}) + `${an}<p class="mut sm">Tu cartera se mide por lo que suben o bajan las posiciones y los dividendos, sin contar lo que ingresas. Los índices son dos ETF en euros, con dividendos dentro.</p>`);
 }
+
+/* ---- Próximo cobro de dividendos ----
+   Yahoo da los dividendos ya repartidos (meta/divs.v: {ticker: [[fecha de corte, importe por acción]]}), pero no los futuros. El siguiente se calcula
+   con el de hace un año, 52 semanas después, y los días que cada empresa tarda en pagar. Lo ya anunciado va en ANUNCIADO y manda sobre el cálculo. */
+const TARDA = {MSFT: 21, GOOGL: 7, META: 9, KO: 16, O: 15, UNH: 8, ZTS: 41, BN: 15, 'MC.PA': 2};
+const RETIENE = {'MC.PA': .25, BN: .25}, ANUNCIADO = [['BN', '2026-12-16', '2026-12-31', .07], ['O', '2026-12-31', '2027-01-15', .2745], ['ZTS', '2027-01-20', '2027-03-02', .55], ['MSFT', '2027-02-18', '2027-03-11', .98]];
+const laborable = d => add(d, dow(d) > 4 ? 7 - dow(d) : 0);
+function cobros(c) {
+  const V = S.meta.divs?.v, t = today(), L = []; if (!V) return null;
+  for (const p of c.pos) {
+    const e = (V[p.tk] || []).filter(x => x[0] <= t).sort(); if (isFund(p) || !(p.sh > 0) || !(p.val > 0) || !(p.px > 0)) continue;
+    const A = ANUNCIADO.filter(x => x[0] === p.tk), lag = TARDA[p.tk] ?? 14, cerca = (a, b) => Math.abs(diff(a, b)) <= 12, an = e.filter(x => x[0] > add(t, -372)), eu = a => a * p.sh * (p.val / (p.sh * p.px)) * (1 - (RETIENE[p.tk] ?? (p.cur === 'USD' ? .15 : .25)));
+    const put = (ex, pay, a, si) => { if (pay >= t && pay <= add(t, 366)) L.push({n: p.n, tk: p.tk, ex, pay, v: eu(a), si}); };
+    A.forEach(([, ex, pay, a]) => put(ex, pay, a, 1)); e.filter(x => !A.some(q => cerca(q[1], x[0]))).forEach(([ex, a]) => put(ex, laborable(add(ex, lag)), a, 0));
+    an.forEach(([ex, a]) => { const x = add(ex, 364); if (x > t && !A.some(q => cerca(q[1], x)) && !e.some(q => cerca(q[0], x))) put(x, laborable(add(x, lag)), an.length > 2 ? e.at(-1)[1] : a, 0); });
+  }
+  return L.sort((a, b) => a.pay.localeCompare(b.pay));
+}
+function cobroCard(c) {
+  const L = cobros(c); if (!L?.length) return ''; const x = L[0], t = today(), fe = q => `${q.si ? '' : 'hacia el '}${fd(q.pay)}`, tot = L.reduce((a, q) => a + q.v, 0);
+  return card('Próximo cobro', x.si ? 'anunciado' : 'estimado', `<div><div class="k0">${eur(x.v)}</div><p>${esc(x.n)}, ${x.si ? 'el ' : ''}${fe(x)}. ${cap(days(diff(x.pay, t)))}.</p></div>${L.length > 1 ? `<ul class="li">${L.slice(1, 6).map(q => `<li><span class="tx">${esc(q.n)}<small>${fe(q)}</small></span><b>${eur(q.v)}</b></li>`).join('')}</ul>` : ''}<p>En los próximos 12 meses, unos <b>${eur(tot)}</b> con las acciones que tienes ahora.</p><p class="mut sm">Los que ponen «hacia» son un cálculo con lo que repartió cada empresa el último año. Va descontada la retención de fuera (15 % en EE. UU., 25 % en Francia y Canadá), no la de España. Si compraste después de la fecha de corte, ese no lo cobras. Los fondos no reparten: lo reinvierten.</p>`);
+}
