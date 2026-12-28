@@ -251,11 +251,12 @@ function semaforo() {
 function semTxt(x) { return x.hecho ? 'El entreno de hoy ya está hecho.' : x.libre ? (x.g ? 'Hoy no hay entreno en el plan. Mejor así: descansa.' : 'Hoy no hay entreno en el plan.') : x.C.map(c => (x.C.length > 1 ? `<b>${esc(c.s.n)}:</b> ` : '') + esc(c.t)).join('<br>'); }
 function semBloque(btn = true) {
   const x = semaforo(); if (!x) return '';
-  return `<div class="smf g${x.g}"><i aria-hidden="true"></i><div class="st" style="gap:4px"><b>${COLOR[x.g]}${x.g && x.r.length ? `<small>${esc(juntaY(x.r))}</small>` : ''}</b><p>${semTxt(x)}</p>${x.viejo ? `<p class="mut sm">Con la noche anterior: la de hoy aún no ha llegado.</p>` : ''}${btn && !x.hecho ? `<button class="lk sm" data-a="testv" style="justify-self:start">${x.test ? '¿Te molesta algo?' : 'Hacer el test, cuatro toques'}</button>` : ''}</div></div>`;
+  return `<div class="smf g${x.g}"><i aria-hidden="true"></i><div class="st" style="gap:4px"><b>${COLOR[x.g]}${x.g && x.r.length ? `<small>${esc(juntaY(x.r))}</small>` : ''}</b><p>${semTxt(x)}</p>${x.viejo ? `<p class="mut sm">Con la noche anterior: la de hoy aún no ha llegado.</p>` : ''}${btn && !x.hecho ? `<button class="lk sm" data-a="testv" style="justify-self:start">${x.test ? cabDe(today()).n == null ? '¿Te duele la cabeza o te molesta algo?' : '¿Te molesta algo?' : 'Hacer el test, cuatro toques'}</button>` : ''}</div></div>`;
 }
 function testListo() {
   const h = hooper(today());
-  sheet(`<h2>¿Te molesta algo?</h2><p class="mut">${h == null ? '' : testFin(h)} Si no te molesta nada, dale a Listo.</p>${molBox(today())}${semBloque(false)}<div class="row"><button class="btn p" data-a="close">Listo</button><button class="btn" data-a="testre">Corregir el test</button></div>`);
+  const y = $('#panel .cbh') ? $('#panel').scrollTop : 0;
+  sheet(`<p class="mut cbh">${h == null ? 'Lo de hoy, en un toque.' : testFin(h)}</p>${cabHoja()}<h2>¿Te molesta algo más?</h2><p class="mut">Si no, dale a Listo.</p>${molBox(today())}${semBloque(false)}<div class="row"><button class="btn p" data-a="close">Listo</button><button class="btn" data-a="testre">Corregir el test</button></div>`); $('#panel').scrollTop = y;
 }
 
 /* ---- Datos parados: el Garmin o el Amazfit llevan más de un día sin llegar ---- */

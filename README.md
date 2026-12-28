@@ -9,7 +9,7 @@ Planificador personal: un General (lo de hoy, los mínimos de la semana y el res
 
 | Archivo | Qué es |
 |---|---|
-| `index.html`, `core.js`, `pages.js`, `panel.js`, `entreno.js`, `plan.js`, `kms.js`, `graf.js`, `frase.js`, `analisis.js`, `forma.js`, `app.js` | La app. `plan.js` es la pestaña Plan y las cargas; `kms.js`, el análisis de cada carrera; `graf.js`, las gráficas; `frase.js`, la frase grande de cada página y las tarjetas de color por tema; `analisis.js`, la estadística, las relaciones y las conclusiones de Entrenos; `forma.js`, el tablero, la forma y la comparación con la otra maratón |
+| `index.html`, `core.js`, `pages.js`, `panel.js`, `entreno.js`, `plan.js`, `kms.js`, `graf.js`, `frase.js`, `analisis.js`, `forma.js`, `cabeza.js`, `app.js` | La app. `plan.js` es la pestaña Plan y las cargas; `kms.js`, el análisis de cada carrera; `graf.js`, las gráficas; `frase.js`, la frase grande de cada página y las tarjetas de color por tema; `analisis.js`, la estadística, las relaciones y las conclusiones de Entrenos; `forma.js`, el tablero, la forma y la comparación con la otra maratón; `cabeza.js`, el dolor de cabeza y su resumen (los nombres y las fechas, solo en los datos) |
 | `nube.js` | Sesión, sincronización, cola sin conexión, Reading Arc y avisos |
 | `sw.js` | Apertura sin conexión y recepción de avisos |
 | `config.js` | Direcciones y claves públicas de Supabase |
