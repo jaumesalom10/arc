@@ -129,4 +129,4 @@ const NUBE = (() => {
   });
   return {fn, fresh, sync, pushOn, pushOff, ra, out: exit, sb};
 })();
-navigator.serviceWorker?.addEventListener('message', e => { if (typeof e.data?.go === 'string' && typeof go === 'function') go(e.data.go); });
+navigator.serviceWorker?.addEventListener('message', e => { if (typeof e.data?.go === 'string' && typeof go === 'function') go(cabLlega(e.data.go)); });
