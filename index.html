@@ -152,6 +152,7 @@ svg.ln{width:100%;height:200px;display:block}svg.ln text{font:600 13px var(--b)}
 .bq{margin:0;padding:0;list-style:none;counter-reset:b;display:grid;gap:8px}.bq li{counter-increment:b;display:grid;grid-template-columns:28px minmax(0,1fr);gap:0 12px;align-items:center;background:color-mix(in srgb,var(--s2) 55%,var(--s1));border-radius:10px;padding:10px 12px}.bq li::before{content:counter(b);width:26px;height:26px;border-radius:50%;background:var(--s2);display:grid;place-items:center;font-weight:600;font-size:14px;grid-row:span 2}.bq b{font-weight:600}.bq span{grid-column:2;font-size:14px;color:var(--mut)}
 .mes{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:4px}.md{display:contents}.md span{text-align:center;font-size:13px;color:var(--mut);padding-bottom:2px}.mes button{min-height:62px;border-radius:9px;background:color-mix(in srgb,var(--s2) 45%,var(--s1));padding:5px 4px;display:flex;flex-direction:column;gap:3px;overflow:hidden}.mes button:hover{background:var(--s2)}.mes button>b{font-weight:500;font-size:13px;color:var(--mut);padding-left:2px;line-height:1.3}.mes .t0{box-shadow:inset 0 0 0 1.5px var(--acct)}.mes .t0>b{color:var(--ink);font-weight:700}.mes .fu{background:color-mix(in srgb,var(--s2) 18%,var(--s1))}
 .mes i{display:block;background:color-mix(in srgb,var(--c) 34%,var(--s1));border-left:3px solid var(--c);border-radius:4px;padding:1px 3px;font-style:normal;min-height:8px;overflow:hidden}.mes i u{text-decoration:none;font-size:13px;line-height:1.35;white-space:nowrap}.mes i.pv{background:none;border:1.5px dashed var(--c)}
+.lgd i.dosd{background:linear-gradient(135deg,var(--q1) 50%,var(--q2) 50.5%)}@media(max-width:760px){.mes button.dosd{background:linear-gradient(135deg,color-mix(in srgb,var(--da) 62%,var(--s1)) 50%,color-mix(in srgb,var(--db) 62%,var(--s1)) 50.5%)}.mes button.dosd>b{color:var(--ink)}.mes button.dosd i:not(.pv){display:none}}
 .lgd{font-size:13px;color:var(--mut);gap:6px 16px}.lgd span{display:inline-flex;align-items:center;gap:7px}.lgd i{width:12px;height:12px;border-radius:4px;background:var(--c)}.lgd i.pv{background:none;border:1.5px dashed var(--c)}
 .ew{position:relative;display:grid;grid-template-columns:repeat(12,minmax(0,1fr));gap:5px;height:158px}.ew div{display:flex;flex-direction:column;text-align:center;color:var(--mut)}.ew span{flex:1;display:flex;flex-direction:column-reverse;gap:2px;justify-content:flex-start}.ew i{height:calc((100% - 2px*(var(--mx) - 1))/var(--mx));border-radius:4px;background:var(--c)}.ew b{height:24px;line-height:26px;font-size:13px;font-weight:500}.ew .n b{color:var(--ink);font-weight:700}.ew u{position:absolute;left:0;right:0;border-top:1.5px dashed color-mix(in srgb,var(--ink) 55%,transparent);pointer-events:none}
 .eq .dn0 circle{stroke-width:14;stroke-linecap:butt}.dn0 text{fill:var(--ink);font:var(--hw) 27px var(--h);text-anchor:middle}.dn0 text.b{font:500 13px var(--b);fill:var(--mut)}.rp{flex:1;display:grid;gap:10px}.rp div{display:grid;grid-template-columns:10px minmax(0,1fr) auto;gap:0 9px;align-items:center}.rp i{width:10px;height:10px;border-radius:50%;background:var(--c)}.rp b{font-weight:600}.rp small{grid-column:2/-1;font-size:13px;color:var(--mut)}
@@ -235,23 +236,23 @@ summary{cursor:pointer;min-height:44px;display:flex;align-items:center;color:var
 <div id="sheet" hidden><div role="dialog" aria-modal="true" id="panel"></div></div>
 <div id="focus" role="dialog" aria-modal="true" aria-label="Modo foco" hidden></div>
 <div id="toast" role="status" hidden></div>
-<script src="config.js?v=c1230tobillo"></script>
+<script src="config.js?v=c1230calendario"></script>
 <script src="vendor/supabase-2.45.4.js"></script>
-<script src="nube.js?v=c1230tobillo"></script>
-<script src="consejo.js?v=c1230tobillo"></script>
-<script src="core.js?v=c1230tobillo"></script>
-<script src="pages.js?v=c1230tobillo"></script>
-<script src="panel.js?v=c1230tobillo"></script>
-<script src="graf.js?v=c1230tobillo"></script>
-<script src="frase.js?v=c1230tobillo"></script>
-<script src="cartera.js?v=c1230tobillo"></script>
-<script src="entreno.js?v=c1230tobillo"></script>
-<script src="plan.js?v=c1230tobillo"></script>
-<script src="kms.js?v=c1230tobillo"></script>
-<script src="analisis.js?v=c1230tobillo"></script>
-<script src="forma.js?v=c1230tobillo"></script>
-<script src="guia.js?v=c1230tobillo"></script>
-<script src="cabeza.js?v=c1230tobillo"></script>
-<script src="app.js?v=c1230tobillo"></script>
+<script src="nube.js?v=c1230calendario"></script>
+<script src="consejo.js?v=c1230calendario"></script>
+<script src="core.js?v=c1230calendario"></script>
+<script src="pages.js?v=c1230calendario"></script>
+<script src="panel.js?v=c1230calendario"></script>
+<script src="graf.js?v=c1230calendario"></script>
+<script src="frase.js?v=c1230calendario"></script>
+<script src="cartera.js?v=c1230calendario"></script>
+<script src="entreno.js?v=c1230calendario"></script>
+<script src="plan.js?v=c1230calendario"></script>
+<script src="kms.js?v=c1230calendario"></script>
+<script src="analisis.js?v=c1230calendario"></script>
+<script src="forma.js?v=c1230calendario"></script>
+<script src="guia.js?v=c1230calendario"></script>
+<script src="cabeza.js?v=c1230calendario"></script>
+<script src="app.js?v=c1230calendario"></script>
 </body>
 </html>

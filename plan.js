@@ -55,7 +55,7 @@ function prepaCard() {
 }
 function viewPlan() {
   const P = S.meta.plan; if (!P) return `<section class="card"><h2>Sin plan cargado</h2><p>Lo preparamos juntos en el chat y aparece aquí, semana a semana. Si no quieres esperar, Arc puede calcular uno sencillo con lo que has corrido.</p><div><button class="btn" data-a="plan">Calcular uno sencillo</button></div></section>`;
-  return `${temporadaCard()}${prepaCard()}<div class="duo mt"><div>${semanaCard()}${P.nota ? card('Cómo seguirlo', '', `<p>${esc(P.nota)}</p>`) : ''}</div><div>${clavesCard()}${ritmosCard()}</div></div><p class="mut sm mt">¿Cambia algo? Pídelo en el chat, o <button class="lk" data-a="plan">rehazlo en Arc</button>.</p>`;
+  return `${temporadaCard()}${prepaCard()}<div class="duo mt"><div>${semanaCard()}${P.nota ? card('Cómo seguirlo', '', `<p>${esc(P.nota)}</p>`) : ''}</div><div>${clavesCard()}${ritmosCard()}${escapeCard()}</div></div><p class="mut sm mt">¿Cambia algo? Pídelo en el chat, o <button class="lk" data-a="plan">rehazlo en Arc</button>.</p>`;
 }
 
 /* ---------- La última vez: qué registró Garmin en el mismo ejercicio ---------- */
