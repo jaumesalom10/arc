@@ -232,7 +232,7 @@ function testSheet() {
 }
 
 /* ---- Molestias: un toque es «molesta», dos es «duele» y tres lo quita. Se guardan en days.<día>.mol ---- */
-const MOLN = {rodilla: 'Rodilla', gemelo: 'Gemelo', aquiles: 'Aquiles', pie: 'Pie', muslo: 'Muslo', cadera: 'Cadera', espalda: 'Espalda', hombro: 'Hombro', brazo: 'Codo o muñeca'};
+const MOLN = {rodilla: 'Rodilla', gemelo: 'Gemelo', aquiles: 'Aquiles', tobillo: 'Tobillo', pie: 'Pie', muslo: 'Muslo', cadera: 'Cadera', espalda: 'Espalda', hombro: 'Hombro', brazo: 'Codo o muñeca'};
 const molDe = d => molLista(day(d).mol), molDice = l => juntaY(l.map(m => m.t));
 function molBox(d) {
   const M = day(d).mol || {}, hoy = molDe(d), ayer = molDe(add(d, -1)).filter(m => M[m.z] == null), largo = hoy.map(m => ({...m, k: Array.from({length: 7}, (_, i) => day(add(d, -i)).mol?.[m.z] > 0).filter(Boolean).length})).filter(m => m.k >= 3);

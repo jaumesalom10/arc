@@ -2,7 +2,7 @@
 /* ---------- Piezas puras que comparten la app y los avisos del servidor ----------
    supabase/functions/arc/consejo.js es una copia de este archivo con la línea `export` al final (hacer-consejo.sh). No usar aquí nada de fuera. */
 // Zonas: cómo se nombra y a qué afecta (p = pierna, e = espalda, t = torso).
-const MOL = {rodilla: ['la rodilla', 'p'], gemelo: ['el gemelo', 'p'], aquiles: ['el Aquiles', 'p'], pie: ['el pie', 'p'], muslo: ['el muslo', 'p'], cadera: ['la cadera', 'p'], espalda: ['la espalda', 'e'], hombro: ['el hombro', 't'], brazo: ['el codo o la muñeca', 't']};
+const MOL = {rodilla: ['la rodilla', 'p'], gemelo: ['el gemelo', 'p'], aquiles: ['el Aquiles', 'p'], tobillo: ['el tobillo', 'p'], pie: ['el pie', 'p'], muslo: ['el muslo', 'p'], cadera: ['la cadera', 'p'], espalda: ['la espalda', 'e'], hombro: ['el hombro', 't'], brazo: ['el codo o la muñeca', 't']};
 const COLOR = ['Verde', 'Ámbar', 'Rojo'];
 const juntaY = l => l.join(', ').replace(/, ([^,]*)$/, ' y $1');
 const molLista = m => Object.entries(m || {}).filter(([z, n]) => MOL[z] && n > 0).map(([z, n]) => ({z, n, t: MOL[z][0], c: MOL[z][1]}));
@@ -31,13 +31,13 @@ const entreD = (a, b) => Math.round((new Date(a + 'T12:00:00Z') - new Date(b + '
 /** Datos parados: qué reloj lleva más de un día sin mandar nada, o manda el sueño sin variabilidad. k identifica el parón, para poder ocultarlo. */
 function relojParado(meta, hoy, ahora) {
   const L = [], oculto = meta.settings?.par || {}, feb = d => { const m = ['ene', 'feb', 'mar', 'abr', 'may', 'jun', 'jul', 'ago', 'sep', 'oct', 'nov', 'dic']; return `${+d.slice(8)} ${m[+d.slice(5, 7) - 1]}`; };
-  const F = {garmin: ['Garmin', 'Abre Garmin Connect en el móvil con el reloj cerca.', 'Crea otra clave y pégala en Conectores.'], intervals: ['Amazfit', 'Abre Zepp en el móvil con el reloj cerca. Si allí está, revisa la conexión con Intervals.icu.', 'Copia la clave de Intervals.icu en Conectores.']};
+  const F = {garmin: ['Garmin', 'Abre Garmin Connect en el móvil con el reloj cerca.', 'Crea otra clave y pégala en Conectores.'], intervals: ['Amazfit', 'Abre Zepp en el móvil con el reloj cerca. Si allí están tus noches, entra también en Intervals.icu: a veces no llega nada hasta que lo abres.', 'Copia la clave de Intervals.icu en Conectores.']};
   for (const c in F) {
     const m = meta[c], [n, abre, clave] = F[c]; if (!m) continue; const ds = Object.keys(m.days || {}).filter(d => { const x = m.days[d]; return d <= hoy && (x.h || x.vfc || x.fc || x.pasos > 0); }).sort(), u = ds.at(-1), dias = u ? entreD(hoy, u) : 0;
     if (m.err === 'clave') L.push({c, k: `${c}:clave`, dias: 2, t: `${n} ha dejado de entrar: ya no acepta la clave.`, q: clave});
     else if (m.at && ahora - m.at > 864e5) L.push({c, k: `${c}:at${m.at}`, dias: Math.max(2, Math.floor((ahora - m.at) / 864e5)), t: `Arc lleva más de un día sin poder leer ${n}.`, q: 'Pulsa «Actualizar» en Conectores. Si sigue igual, dímelo en el chat.'});
     else if (dias >= 2) L.push({c, k: `${c}:${u}`, dias, t: `${n} no manda datos desde el ${feb(u)}.`, q: abre});
-    else if (c === 'intervals') { const N = ds.filter(d => m.days[d].h).reverse(), i = N.findIndex(d => m.days[d].vfc != null); if (i >= 3 && N.slice(i, i + 14).filter(d => m.days[d].vfc != null).length >= 7) L.push({c, k: `vfc:${N[i]}`, dias: i, vfc: 1, t: `El ${n} manda el sueño, pero no la variabilidad desde el ${feb(N[i])}.`, q: 'Mira en Zepp si esas noches la tienen. Mientras, uso la del Garmin.'}); }
+    else if (c === 'intervals') { const N = ds.filter(d => m.days[d].h).reverse(), i = N.findIndex(d => m.days[d].vfc != null); if (i >= 3 && N.slice(i, i + 14).filter(d => m.days[d].vfc != null).length >= 7) L.push({c, k: `vfc:${N[i]}`, dias: i, vfc: 1, t: `El ${n} manda el sueño, pero no la variabilidad desde el ${feb(N[i])}.`, q: 'Mira en Zepp si esas noches la tienen y luego entra en Intervals.icu: a veces no llega hasta que lo abres. Mientras, uso la del Garmin.'}); }
   }
   return L.filter(x => !oculto[x.k]);
 }
