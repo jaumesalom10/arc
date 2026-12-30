@@ -21,9 +21,10 @@ export function readGarmin({sum, sleep, hrv}) {
   for (const s of hrv?.hrvSummaries || []) if (s.calendarDate) Object.assign(at(s.calendarDate), clean({vfc: r1(s.lastNightAvg, 0), vfcS: r1(s.weeklyAvg, 0)}));
   return Object.fromEntries(Object.entries(o).filter(([, v]) => Object.keys(v).length));
 }
+// En pádel, Garmin apenas ve movimiento (3 min de 96): vale la duración total.
 export const readGarminActs = l => (Array.isArray(l) ? l : []).filter(a => a.activityId && a.startTimeLocal).map(a => {
   const z = [1, 2, 3, 4, 5].map(i => Math.round((a['hrTimeInZone_' + i] || 0) / 60)), ej = (a.summarizedExerciseSets || []).filter(x => x.category && x.category !== 'UNKNOWN').slice(0, 12).map(x => clean({c: String(x.subCategory || x.category).toLowerCase().replace(/_/g, ' '), s: x.sets, r: x.reps, w: x.maxWeight > 0 ? r1(x.maxWeight / 1000, 1) : null}));
-  return {id: 'g' + a.activityId, t: String(a.startTimeLocal).replace(' ', 'T').slice(0, 19), k: kind(a.activityType?.typeKey), n: String(a.activityName || 'Entreno').slice(0, 90), d: r1((a.distance || 0) / 1000, 2), s: Math.round(a.movingDuration || a.duration || 0), l: r1(a.activityTrainingLoad, 0) || 0,
+  return {id: 'g' + a.activityId, t: String(a.startTimeLocal).replace(' ', 'T').slice(0, 19), k: kind(a.activityType?.typeKey), n: String(a.activityName || 'Entreno').slice(0, 90), d: r1((a.distance || 0) / 1000, 2), s: Math.round((kind(a.activityType?.typeKey) === 'Padel' ? a.duration : 0) || a.movingDuration || a.duration || 0), l: r1(a.activityTrainingLoad, 0) || 0,
     ...clean({hr: r1(a.averageHR, 0) || null, hm: r1(a.maxHR, 0) || null, kc: r1(a.calories, 0) || null, up: r1(a.elevationGain, 0) || null, te: r1(a.aerobicTrainingEffect) || null, an: r1(a.anaerobicTrainingEffect) || null, vo: r1(a.vO2MaxValue, 0) || null, cad: r1(a.averageRunningCadenceInStepsPerMinute, 0) || null, w: r1(a.avgPower, 0) || null, bb: a.differenceBodyBattery || null, z: z.some(Boolean) ? z : null, ej: ej.length ? ej : null})};
 });
 
