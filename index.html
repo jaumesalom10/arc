@@ -92,7 +92,7 @@ i.t{flex:none;min-height:0;padding:0;border:0;display:block}
 </style>
 <style>
 .cols{columns:3 310px;column-gap:18px}.two{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,380px),1fr));gap:18px;align-items:start}
-.card{break-inside:avoid;margin:0 0 18px;border-radius:var(--r);padding:20px;background:var(--s1);display:grid;gap:14px;align-content:start}.two>.card{margin:0}.card>header{display:flex;justify-content:space-between;align-items:baseline;gap:12px}.card>header span{font-size:14px;color:var(--mut);text-align:right}
+.card{break-inside:avoid;margin:0 0 18px;border-radius:var(--r);padding:20px;background:var(--s1);display:grid;gap:14px;align-content:start}.two>.card{margin:0}.card>header{display:flex;justify-content:space-between;align-items:baseline;gap:12px}.card>header span{min-width:min-content;font-size:14px;color:var(--mut);text-align:right}
 .li>li{display:flex;align-items:center;gap:12px;min-height:48px;border-top:1px solid var(--line)}.li>li:first-child{border:0}
 .ck{flex:none;width:44px;height:44px;margin:0 -10px;display:grid;place-items:center}.ck i{width:22px;height:22px;border-radius:7px;border:1.5px solid var(--stone);display:grid;place-items:center}.ck[aria-pressed=true] i{background:var(--acct);border-color:var(--acct)}.ck[aria-pressed=true] i::after{content:"";width:10px;height:5px;border:solid var(--bg);border-width:0 0 2.5px 2.5px;transform:rotate(-45deg) translate(1px,-1px)}
 .tx{flex:1;padding:8px 0;line-height:1.35;overflow-wrap:anywhere}.tx small{display:block;font-size:14px;color:var(--mut)}.done .tx{color:var(--mut);text-decoration:line-through}
@@ -233,6 +233,9 @@ summary{cursor:pointer;min-height:44px;display:flex;align-items:center;color:var
 #sheet>div:has(.r3){max-width:880px}.r3{display:grid;gap:12px;align-content:start;min-height:250px}.r3m{width:100%;height:clamp(250px,50vw,440px);display:block;touch-action:pan-y;cursor:grab}.r3p{width:100%;height:110px;display:block;touch-action:pan-y;cursor:crosshair}.r3l{display:flex;align-items:center;gap:8px;font-size:14px;color:var(--mut)}.r3l i{width:110px;height:6px;border-radius:3px;background:linear-gradient(90deg,#1d4a94,#3f8cff,#eaf3ff)}.r3f{grid-template-columns:repeat(auto-fit,minmax(118px,1fr));gap:12px 20px}.r3f b{font-size:24px;font-variant-numeric:tabular-nums}
 .cons>div{display:grid;gap:2px;padding:11px 0;border-top:1px solid var(--line)}.cons>div:first-child{border:0;padding-top:0}.cons p{display:flex;justify-content:space-between;align-items:baseline;gap:10px}.cons b{font-size:20px;font-variant-numeric:tabular-nums}.cons small{font-size:14px;color:var(--mut)}.cons svg{width:100%;height:26px;display:block;overflow:visible}.cons line{stroke:var(--line);stroke-width:2}.cons rect{fill:var(--k-cue);opacity:.55}.cons .an{fill:var(--ink);opacity:.45}.cons .hoy,.cons .bien,.cons .mal{fill:var(--ink);stroke:var(--s1);stroke-width:2}.cons .mal{fill:var(--dn)}.cons .bien{fill:var(--ok)}
 .cafg{position:relative;padding:22px 0 20px}.cafg>div:not(.ej){position:relative;height:150px;border-bottom:1px solid var(--line)}.cafg svg{width:100%;height:100%;display:block}.cafg path{fill:none;vector-effect:non-scaling-stroke}.cafg .bd{fill:color-mix(in srgb,var(--k-cue) 24%,transparent)}.cafg .ln{stroke:var(--k-cue);stroke-width:2.5}.cafg .no{stroke:var(--ink);stroke-width:1.2;stroke-dasharray:4 4}.cafg.idea0 .ln{stroke-dasharray:6 5}.cafg div>i{position:absolute;width:10px;height:10px;margin:-5px;border-radius:50%;background:var(--ink)}.cafg small{position:absolute;transform:translateX(-50%);font-size:13px;color:var(--mut);white-space:nowrap}.cafg .ca{top:0;color:var(--ink)}.cafi{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:12px;align-items:end}.cafi label:last-child{grid-column:1/-1}
+.dsp{display:grid;gap:10px}.dsw{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:4px}.dsw button{display:grid;justify-items:center;gap:6px;padding:8px 0;min-height:76px;border-radius:10px;font-size:14px;color:var(--mut)}.dsw .t{background:var(--s2);color:var(--ink)}.dsw i{width:22px;height:22px;border-radius:50%;border:1.5px solid var(--stone)}.dsw button:disabled{opacity:.4}.dsw small{font-size:13px;font-variant-numeric:tabular-nums}
+.dsp i.si{background:var(--k-cue);border-color:var(--k-cue)}.dsp i.antes{background:color-mix(in srgb,var(--k-ent) 60%,var(--s1))}.dsp i.tarde,.dsp i.no{background:var(--stone)}.dsw .si i{background:var(--k-cue);border-color:var(--k-cue)}.dsw .antes i{border-color:var(--k-ent)}
+.dsy{display:grid;gap:3px}.dsy div{display:grid;grid-template-columns:30px repeat(31,minmax(0,1fr)) 22px;gap:2px;align-items:center}.dsy span,.dsy b{font-size:13px;color:var(--mut);grid-column:1}.dsy b{grid-column:33;text-align:right;color:var(--ink)}.dsy i{height:14px;border-radius:2px;background:var(--line)}.dsy .t{outline:1.5px solid var(--ink)}.dsl{display:flex;flex-wrap:wrap;gap:6px 14px;font-size:13px;color:var(--mut)}.dsl span{display:flex;align-items:center;gap:6px}.dsl i{width:11px;height:11px;border-radius:2px}
 </style>
 <main><p id="note" hidden></p><div id="view"><p class="mut">Cargando tus datos…</p></div></main>
 </div>
@@ -240,25 +243,25 @@ summary{cursor:pointer;min-height:44px;display:flex;align-items:center;color:var
 <div id="sheet" hidden><div role="dialog" aria-modal="true" id="panel"></div></div>
 <div id="focus" role="dialog" aria-modal="true" aria-label="Modo foco" hidden></div>
 <div id="toast" role="status" hidden></div>
-<script src="config.js?v=c1231dosis"></script>
+<script src="config.js?v=c1231despertar"></script>
 <script src="vendor/supabase-2.45.4.js"></script>
-<script src="nube.js?v=c1231dosis"></script>
-<script src="consejo.js?v=c1231dosis"></script>
-<script src="core.js?v=c1231dosis"></script>
-<script src="pages.js?v=c1231dosis"></script>
-<script src="panel.js?v=c1231dosis"></script>
-<script src="graf.js?v=c1231dosis"></script>
-<script src="frase.js?v=c1231dosis"></script>
-<script src="cartera.js?v=c1231dosis"></script>
-<script src="entreno.js?v=c1231dosis"></script>
-<script src="plan.js?v=c1231dosis"></script>
-<script src="kms.js?v=c1231dosis"></script>
-<script src="analisis.js?v=c1231dosis"></script>
-<script src="forma.js?v=c1231dosis"></script>
-<script src="guia.js?v=c1231dosis"></script>
-<script src="cabeza.js?v=c1231dosis"></script>
-<script src="relieve.js?v=c1231dosis"></script>
-<script src="noche.js?v=c1231dosis"></script>
-<script src="app.js?v=c1231dosis"></script>
+<script src="nube.js?v=c1231despertar"></script>
+<script src="consejo.js?v=c1231despertar"></script>
+<script src="core.js?v=c1231despertar"></script>
+<script src="pages.js?v=c1231despertar"></script>
+<script src="panel.js?v=c1231despertar"></script>
+<script src="graf.js?v=c1231despertar"></script>
+<script src="frase.js?v=c1231despertar"></script>
+<script src="cartera.js?v=c1231despertar"></script>
+<script src="entreno.js?v=c1231despertar"></script>
+<script src="plan.js?v=c1231despertar"></script>
+<script src="kms.js?v=c1231despertar"></script>
+<script src="analisis.js?v=c1231despertar"></script>
+<script src="forma.js?v=c1231despertar"></script>
+<script src="guia.js?v=c1231despertar"></script>
+<script src="cabeza.js?v=c1231despertar"></script>
+<script src="relieve.js?v=c1231despertar"></script>
+<script src="noche.js?v=c1231despertar"></script>
+<script src="app.js?v=c1231despertar"></script>
 </body>
 </html>

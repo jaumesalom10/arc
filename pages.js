@@ -182,6 +182,7 @@ function viewCuerpo() {
   ${cabCard(t)}
   ${card('Molestias', '', molBox(t))}
   ${restCard()}
+  ${despCard()}
   ${cafCard()}
   ${card('Sueño', rest(t).src ? `según ${rest(t).src}` : '', `${h ? sleepArc(t) : ''}${h ? '' : '<p class="mut">Sin datos de esta noche. Entran solos cuando el reloj sincroniza.</p>'}${semSueno(t)}${S14.some(Boolean) ? `<div class="vb" style="height:130px">${S14.map((x, i) => `<div class="${i === 13 ? 'n' : ''}">${x ? `<em>${num(x)}</em>` : ''}<i style="height:${x / 11 * 84}px;${x ? '' : 'visibility:hidden'}"></i><span>${DS[dow(add(t, i - 13))][0]}</span></div>`).join('')}</div>` : ''}`)}</div>${extra('cuerpo')}`;
 }
@@ -190,7 +191,7 @@ function viewCuerpo() {
 const yearCount = (k, Y) => { Y = String(Y); if (k === 'libros') return books('leido').filter(b => String(b.d || '').startsWith(Y)).length; const tot = lbTot(); return Math.max(tot?.y === +Y ? tot.ny : 0, films('vista').filter(f => f.d?.startsWith(Y)).length); };
 const autoBox = (g, Y) => (g.auto || []).map(([k, goal, n]) => { const x = yearCount(k, Y); return `<div class="st" style="gap:4px"><div class="row sp nw"><span class="sm"><b>${x}</b> de ${goal} ${n} en ${Y}</span><button class="lk sm" data-a="tab" data-v="${k === 'libros' ? 'lectura' : 'peliculas'}">Ver</button></div>${barraR(x, goal, Y)}<p class="sm">${ritmo(x, goal, Y, k === 'libros' ? ['libro', 'libros'] : ['peli', 'pelis'])}</p></div>`; }).join('');
 function minBox(g, m, t, Y) {
-  const au = autoBox(g, Y) + semBox(g, Y); if (!g.min && !g.ind) return au;
+  const au = autoBox(g, Y) + semBox(g, Y) + despBox(g, m, Y); if (!g.min && !g.ind) return au;
   const v = g.wk?.[m], w = [7,6,5,4,3,2,1,0].map(i => add(m, -7 * i)), n = wkOk(g, Y);
   return `${au}${g.ind ? `<p class="sm"><b>Indicador:</b> ${esc(g.ind)}</p>` : ''}${g.min ? `<p class="sm"><b>Mínimo semanal:</b> ${esc(g.min)}</p>${minLinea(g, m)}
   <div class="row nw"><span class="tx sm">${m === mon(t) ? 'Esta semana' : `Semana del ${fd(m)}`}</span><button class="chip" data-a="gwk" data-v="${g.id}|${m}|1" aria-pressed="${v === true}">Cumplido</button><button class="chip" data-a="gwk" data-v="${g.id}|${m}|0" aria-pressed="${v === false}">Por debajo</button></div>

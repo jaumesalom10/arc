@@ -1,5 +1,5 @@
 'use strict';
-/* ---------- Constantes de la noche frente a tu normal y cafeína al acostarte (página Cuerpo) ---------- */
+/* ---------- Constantes de la noche frente a tu normal y cafeína al acostarte (página Cuerpo). Y hora de despertar (Cuerpo y Objetivos) ---------- */
 
 /* La noche suelta contra 8 de cada 10 noches del último año, sin contar el último mes. «Tu estado», en Entrenos, mira la media de 7. */
 const CONST = [['vfc', 'Variabilidad', v => `${num(v, 0)} ms`, 1], ['fc', 'Pulso en reposo', v => `${num(v, 0)} ppm`, -1], ['h', 'Sueño', hm, 1], ['n', 'Nota del sueño', v => num(v, 0), 1], ['bb', 'Body Battery máximo', v => num(v, 0), 1]];
@@ -47,3 +47,29 @@ const NOCACT = {
   cafx: v => { const [d, i] = v.split('|'), l = [...(day(d).caf || [])].sort((a, b) => cafMin(a) - cafMin(b)); l.splice(+i, 1); save('days/' + d, {caf: l}); refresh(true); }
 };
 const NOCCH = {cafmg: e => { const n = parseInt(e.value.replace(/\D/g, ''), 10) || 0; save('meta/settings', {caf: n > 0 && n <= 1000 ? n : null}); if (n > 1000) toast('Pon los mg de una dosis, hasta 1000.'); }};
+
+/* ---- Despertar a su hora. El objetivo lleva la franja en desp = ['08:00', '09:00'], incluidas las dos; la hora la pone el Garmin.
+   days.<d>.desp = true o false es la corrección a mano y manda sobre el reloj ---- */
+const despMeta = () => goals().find(g => g.desp && !g.done);
+function despDe(g, d) {
+  const up = move(d).up || null, x = day(d).desp, au = up ? up < g.desp[0] ? 'antes' : up > g.desp[1] ? 'tarde' : 'si' : '';
+  return {up, au, man: x != null, r: x === true ? 'si' : x === false ? au === 'si' || !au ? 'no' : au : au};
+}
+const despN = (g, Y) => { let n = 0; for (let d = Y + '-01-01'; d <= Y + '-12-31' && d <= today(); d = add(d, 1)) if (despDe(g, d).r === 'si') n++; return n; };
+const DESPN = {si: 'en tu franja', antes: 'antes de tu franja', tarde: 'después de tu franja', no: 'no cuenta', '': 'sin dato'};
+const despTxt = (x, d) => `${cap(DL[dow(d)])} ${fd(d)}: ${[x.up && `despierto a las ${x.up}`, DESPN[x.r]].filter(Boolean).join(', ')}${x.man ? ' (puesto a mano)' : ''}`;
+/** Cuántos días del año, los siete días de la semana m para corregirlos con un toque y el año entero, mes a mes. */
+function despBox(g, m, Y) {
+  if (!g.desp) return ''; const t = today(), W = [0, 1, 2, 3, 4, 5, 6].map(i => add(m, i)), [a, b] = g.desp.map(x => x.replace(/^0/, '')); let n = 0, con = 0;
+  const M = ML.map((ml, i) => { const k = `${Y}-${pad(i + 1)}`, N = new Date(Y, i + 1, 0).getDate(), l = Array.from({length: N}, (_, j) => { const d = `${k}-${pad(j + 1)}`; return {d, x: d > t ? null : despDe(g, d)}; }), si = l.filter(z => z.x?.r === 'si').length, v = l.filter(z => z.x?.r).length; n += si; con += v; return {ml, k, l, si, v}; });
+  const k = t.slice(0, 7), e = M.find(x => x.k === k), H = e ? e.l.filter(z => z.x?.up).map(z => mins(z.x.up)) : [];
+  return `<div class="dsp"><div class="k0">${n} <small>${n === 1 ? 'día' : 'días'} de ${Y} despierto entre las ${a} y las ${b}${con ? `, de ${con} con dato` : ''}</small></div>
+  ${e?.v ? `<p class="sm">En ${e.ml}, ${e.si} de ${e.v}.${H.length >= 5 ? ` Tu hora central es las ${hhmm(cuantil(H, .5))}.` : ''}</p>` : ''}${g.ref ? `<p class="mut sm">${esc(g.ref)}</p>` : ''}
+  <div class="dsw">${W.map((d, i) => { const x = d > t ? {r: ''} : despDe(g, d); return `<button class="${x.r} ${d === t ? 't' : ''}" ${d > t ? 'disabled' : `data-a="desp" data-v="${d}"`} aria-pressed="${x.r === 'si'}" aria-label="${esc(d > t ? `${DL[i]} ${fd(d)}, por venir` : despTxt(x, d))}"><span>${DS[i][0]}</span><i></i><small>${x.up ? x.up.replace(/^0/, '') : '–'}${x.man ? '*' : ''}</small></button>`; }).join('')}</div>
+  <p class="mut sm">Se marca solo con la hora del Garmin. Si se equivoca, toca el día y lo cambias${W.some(d => day(d).desp != null) ? '; con * los que has puesto tú' : ''}.</p>
+  <div class="dsy" role="img" aria-label="${n} días conseguidos en ${Y}">${M.map(x => `<div><span>${x.ml.slice(0, 3)}</span>${x.l.map(({d, x: z}) => `<i class="${z?.r || ''} ${d === t ? 't' : ''}" ${z ? `data-a="info" title="${esc(despTxt(z, d))}"` : ''}></i>`).join('')}<b>${x.v ? x.si : ''}</b></div>`).join('')}</div>
+  <div class="dsl"><span><i class="si"></i>en tu franja</span><span><i class="antes"></i>antes</span><span><i class="tarde"></i>después</span></div></div>`;
+}
+const despCard = () => { const g = despMeta(), c = cday(); return g ? card('Despertar', despDe(g, c).up ? `${c === today() ? 'hoy' : 'ese día'} a las ${despDe(g, c).up.replace(/^0/, '')}` : '', despBox(g, mon(c), yearNow())) : ''; };
+// Un toque le da la vuelta; otro vuelve a lo que diga el reloj.
+NOCACT.desp = d => { const g = despMeta(); if (!g) return; const x = despDe(g, d); save('days/' + d, {desp: x.man ? null : x.r !== 'si'}); refresh(true); toast(despTxt(despDe(g, d), d)); };
