@@ -41,8 +41,9 @@ function cafCard() {
   <div class="cafi"><label>Hora<input type="time" id="caf-h" data-k value="${esc(S.draft['caf-h'] || cafAhora())}"></label><button class="btn p" data-a="cafy" data-v="${d}">${T.length ? 'Apuntar otra' : 'Apuntar'}</button><label>Mg por dosis<input id="caf-mg" inputmode="numeric" data-c="cafmg" value="${mg || ''}" placeholder="sin poner"></label></div>
   <p class="mut sm">${cama} ${tarde ? 'La última fue a menos de 6 horas de acostarte. ' : ''}En un estudio, 400 mg tomados 6 horas antes aún empeoraban el sueño (<a href="https://doi.org/10.5664/jcsm.3170" target="_blank" rel="noopener">Drake, 2013</a>).</p>`);
 }
+// La misma hora puede repetirse: dos cápsulas son dos dosis.
 const NOCACT = {
-  cafy: d => { const h = document.getElementById('caf-h')?.value; if (!/^\d\d:\d\d$/.test(h || '')) return toast('Pon la hora.'); delete S.draft['caf-h']; const l = day(d).caf || [], i = cafItem(); if (!l.includes(h)) save('days/' + d, {caf: [...l, h]}); if (i && !bd('cuerpo', 'supl').on?.[d]?.[i.id]) save('bd/cuerpo-supl', {on: {[d]: {[i.id]: true}}}); refresh(true); toast('Cafeína apuntada a las ' + h); },
+  cafy: d => { const h = document.getElementById('caf-h')?.value; if (!/^\d\d:\d\d$/.test(h || '')) return toast('Pon la hora.'); delete S.draft['caf-h']; const l = day(d).caf || [], i = cafItem(); save('days/' + d, {caf: [...l, h]}); if (i && !bd('cuerpo', 'supl').on?.[d]?.[i.id]) save('bd/cuerpo-supl', {on: {[d]: {[i.id]: true}}}); refresh(true); toast('Cafeína apuntada a las ' + h); },
   cafx: v => { const [d, i] = v.split('|'), l = [...(day(d).caf || [])].sort((a, b) => cafMin(a) - cafMin(b)); l.splice(+i, 1); save('days/' + d, {caf: l}); refresh(true); }
 };
 const NOCCH = {cafmg: e => { const n = parseInt(e.value.replace(/\D/g, ''), 10) || 0; save('meta/settings', {caf: n > 0 && n <= 1000 ? n : null}); if (n > 1000) toast('Pon los mg de una dosis, hasta 1000.'); }};
