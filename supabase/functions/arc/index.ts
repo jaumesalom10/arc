@@ -182,12 +182,17 @@ async function widget(req: Request, t: string) {
       const h = String(q.hab), dd = String(q.d || ''); if (!['ingles', 'tfg'].includes(h) || !/^\d{4}-\d\d-\d\d$/.test(dd)) return wjson({error: 'mínimo'}, 400);
       const x = await one('days', dd) || {}; await put(user, 'days', dd, {...x, h: {...x.h, [h]: !q.undo}}); return wjson({ok: true, hab: h, done: !q.undo});
     }
+    // Suplemento del día: bd/cuerpo-supl.on[fecha][id], como la casilla de Cuerpo.
+    if (q.supl) {
+      const i = String(q.supl), dd = String(q.d || ''), b = await one('bd', 'cuerpo-supl'); if (!/^\d{4}-\d\d-\d\d$/.test(dd) || !b?.items?.some((x: Any) => x.id === i)) return wjson({error: 'suplemento'}, 404);
+      await put(user, 'bd', 'cuerpo-supl', {...b, on: {...b.on, [dd]: {...b.on?.[dd], [i]: !q.undo}}}); return wjson({ok: true, supl: i, done: !q.undo});
+    }
     const id = String(q.done || ''), b = await one('tasks', id); if (!b) return wjson({error: 'tarea'}, 404);
     if (b.rep?.length) return wjson({error: 'repetida'}, 400);
     await put(user, 'tasks', id, {...b, done: !q.undo, at: Date.now()}); return wjson({ok: true, id, done: !q.undo});
   }
   if (req.method !== 'GET') return wjson({error: 'método'}, 405);
-  const d = await rows(user, ['tasks', 'goals', 'meta', 'days', 'reviews']), tz = zone(d.meta.aviso?.tz), [today, hora] = local(new Date(), tz), m0 = mon(today);
+  const d = await rows(user, ['tasks', 'goals', 'meta', 'days', 'reviews', 'bd']), tz = zone(d.meta.aviso?.tz), [today, hora] = local(new Date(), tz), m0 = mon(today);
   const tasks = Object.entries(d.tasks as Record<string, Any>).map(([id, x]) => ({id, text: String(x.text || ''), date: x.date || null, time: x.time || null, top: !!x.top, rep: x.rep?.length ? x.rep : null, from: x.from || null, done: !!x.done}))
     .filter(x => x.rep ? true : !!x.date && x.date >= add(today, -14) && x.date <= add(today, 14)).sort((a, b) => ((a.date || '') + (a.time || '99')).localeCompare((b.date || '') + (b.time || '99'))).slice(0, 80);
   const goals = Object.entries(d.goals as Record<string, Any>).filter(([, g]) => !g.done).map(([id, g]) => ({id, amb: g.amb || '', min: g.min || '', ord: g.ord || 9, wk: g.wk || {}}));
@@ -219,7 +224,17 @@ async function widget(req: Request, t: string) {
   } catch (e) { console.warn('widget prepa', e instanceof Error ? e.message : ''); }
   const prios = ((d.reviews?.[m0]?.pr || []) as Any[]).slice(0, 3).map((x: Any) => ({t: String(x.t || ''), ok: !!x.ok}));
   const hab: Any = {}; for (let i = 0; i < 7; i++) { const dd = add(m0, i), h = d.days?.[dd]?.h; if (h?.ingles || h?.tfg) hab[dd] = {ingles: !!h.ingles, tfg: !!h.tfg}; }
-  return wjson({today, hora, tz, tasks, goals, acts, plan: plan.slice(0, 24), luz, prepa, prios, mon: m0, hab});
+  // Mi día: suplementos, sueño, inglés/TFG y sesiones del plan de las últimas 13 semanas, para el anillo, las rachas y la cuadrícula.
+  let dia: Any = null; try {
+    const S = d.bd?.['cuerpo-supl'] || {}, nf = night(d.meta || {}, today), N = 91, on: Any = {}, sleep: Any = {}, h: Any = {}, ses: Any = {};
+    for (let i = 0; i < N; i++) { const dd = add(today, -i), o = S.on?.[dd], x = d.days?.[dd]?.h, z = nf(dd).h;
+      if (o && Object.values(o).some(Boolean)) on[dd] = Object.fromEntries(Object.entries(o).filter(([, v]) => v).map(([k]) => [k, true]));
+      if (z) sleep[dd] = Math.round(z * 10) / 10; if (x?.ingles || x?.tfg) h[dd] = {ingles: !!x.ingles, tfg: !!x.tfg}; }
+    for (const wk of p?.weeks || []) (wk.s || []).forEach((s: Any, i: number) => { const key = wk.m + '-' + i, date = p.mv?.[key] || add(wk.m, s.d); if (date > add(today, 1) || date <= add(today, -N)) return;
+      const ok = !!p.ok?.[key] || all.some((a: Any) => a.t.slice(0, 10) === date && fits(s, a)), c = ses[date] || [0, 0]; ses[date] = [c[0] + (ok ? 1 : 0), c[1] + 1]; });
+    dia = {supl: (S.items || []).slice(0, 8).map((x: Any) => ({id: String(x.id), t: String(x.t || '')})), on, sleep, h, ses};
+  } catch (e) { console.warn('widget dia', e instanceof Error ? e.message : ''); }
+  return wjson({today, hora, tz, tasks, goals, acts, plan: plan.slice(0, 24), luz, prepa, prios, mon: m0, hab, dia});
 }
 
 Deno.serve(async req => {
