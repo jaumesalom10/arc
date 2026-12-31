@@ -229,6 +229,10 @@ summary{cursor:pointer;min-height:44px;display:flex;align-items:center;color:var
 .kpc{background:none;border:0;padding:0}.kp{gap:12px;background:none;border:0;border-radius:0;overflow:visible}.kp button{border:1px solid var(--line);border-radius:var(--r);padding:16px}.kp button:focus-visible{outline-offset:2px}.kp button>span:first-child{color:var(--ink);font-weight:600;font-size:15px}.kp b{font:var(--hw) 30px/1.15 var(--h);font-stretch:var(--hs);letter-spacing:var(--ht)}.mb0b .on{background:var(--c)}.mb0b i{background:color-mix(in srgb,var(--c) 45%,var(--s1))}
 .hr0 .on i{background:var(--c,var(--acct));border-color:var(--c,var(--acct))}.hr0 .me i{background:color-mix(in srgb,var(--c,var(--acct)) 38%,var(--s1))}
 @media(max-width:760px){.kp{gap:10px}.kp button{padding:14px}.kp b{font-size:27px}}@media(max-width:700px){.ph.fra{display:block}.ph.fra .row{justify-content:flex-start!important;margin-top:14px}.ph.fra.sola{position:relative}.ph.fra.sola .row{position:absolute;top:-11px;right:0;margin:0}.ph.fra.sola .btn{background:none;padding:0;color:var(--mut);font-size:15px;font-weight:500}}.km0 header span{white-space:nowrap}@media(max-width:380px){.ct .k,.t.ct .k{font-size:27px}.kp b{font-size:24px}}
+/* Recorrido en relieve, constantes de la noche y cafeína */
+#sheet>div:has(.r3){max-width:880px}.r3{display:grid;gap:12px;align-content:start;min-height:250px}.r3m{width:100%;height:clamp(250px,50vw,440px);display:block;touch-action:pan-y;cursor:grab}.r3p{width:100%;height:110px;display:block;touch-action:pan-y;cursor:crosshair}.r3l{display:flex;align-items:center;gap:8px;font-size:14px;color:var(--mut)}.r3l i{width:110px;height:6px;border-radius:3px;background:linear-gradient(90deg,#1d4a94,#3f8cff,#eaf3ff)}.r3f{grid-template-columns:repeat(auto-fit,minmax(118px,1fr));gap:12px 20px}.r3f b{font-size:24px;font-variant-numeric:tabular-nums}
+.cons>div{display:grid;gap:2px;padding:11px 0;border-top:1px solid var(--line)}.cons>div:first-child{border:0;padding-top:0}.cons p{display:flex;justify-content:space-between;align-items:baseline;gap:10px}.cons b{font-size:20px;font-variant-numeric:tabular-nums}.cons small{font-size:14px;color:var(--mut)}.cons svg{width:100%;height:26px;display:block;overflow:visible}.cons line{stroke:var(--line);stroke-width:2}.cons rect{fill:var(--k-cue);opacity:.55}.cons .an{fill:var(--ink);opacity:.45}.cons .hoy,.cons .bien,.cons .mal{fill:var(--ink);stroke:var(--s1);stroke-width:2}.cons .mal{fill:var(--dn)}.cons .bien{fill:var(--ok)}
+.cafg{position:relative;padding:22px 0 20px}.cafg>div:not(.ej){position:relative;height:150px;border-bottom:1px solid var(--line)}.cafg svg{width:100%;height:100%;display:block}.cafg path{fill:none;vector-effect:non-scaling-stroke}.cafg .bd{fill:color-mix(in srgb,var(--k-cue) 24%,transparent)}.cafg .ln{stroke:var(--k-cue);stroke-width:2.5}.cafg .no{stroke:var(--ink);stroke-width:1.2;stroke-dasharray:4 4}.cafg.idea0 .ln{stroke-dasharray:6 5}.cafg div>i{position:absolute;width:10px;height:10px;margin:-5px;border-radius:50%;background:var(--ink)}.cafg small{position:absolute;transform:translateX(-50%);font-size:13px;color:var(--mut);white-space:nowrap}.cafg .ca{top:0;color:var(--ink)}.cafi{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:12px;align-items:end}.cafi label:last-child{grid-column:1/-1}
 </style>
 <main><p id="note" hidden></p><div id="view"><p class="mut">Cargando tus datos…</p></div></main>
 </div>
@@ -236,23 +240,25 @@ summary{cursor:pointer;min-height:44px;display:flex;align-items:center;color:var
 <div id="sheet" hidden><div role="dialog" aria-modal="true" id="panel"></div></div>
 <div id="focus" role="dialog" aria-modal="true" aria-label="Modo foco" hidden></div>
 <div id="toast" role="status" hidden></div>
-<script src="config.js?v=c1230maraton"></script>
+<script src="config.js?v=c1231mapa"></script>
 <script src="vendor/supabase-2.45.4.js"></script>
-<script src="nube.js?v=c1230maraton"></script>
-<script src="consejo.js?v=c1230maraton"></script>
-<script src="core.js?v=c1230maraton"></script>
-<script src="pages.js?v=c1230maraton"></script>
-<script src="panel.js?v=c1230maraton"></script>
-<script src="graf.js?v=c1230maraton"></script>
-<script src="frase.js?v=c1230maraton"></script>
-<script src="cartera.js?v=c1230maraton"></script>
-<script src="entreno.js?v=c1230maraton"></script>
-<script src="plan.js?v=c1230maraton"></script>
-<script src="kms.js?v=c1230maraton"></script>
-<script src="analisis.js?v=c1230maraton"></script>
-<script src="forma.js?v=c1230maraton"></script>
-<script src="guia.js?v=c1230maraton"></script>
-<script src="cabeza.js?v=c1230maraton"></script>
-<script src="app.js?v=c1230maraton"></script>
+<script src="nube.js?v=c1231mapa"></script>
+<script src="consejo.js?v=c1231mapa"></script>
+<script src="core.js?v=c1231mapa"></script>
+<script src="pages.js?v=c1231mapa"></script>
+<script src="panel.js?v=c1231mapa"></script>
+<script src="graf.js?v=c1231mapa"></script>
+<script src="frase.js?v=c1231mapa"></script>
+<script src="cartera.js?v=c1231mapa"></script>
+<script src="entreno.js?v=c1231mapa"></script>
+<script src="plan.js?v=c1231mapa"></script>
+<script src="kms.js?v=c1231mapa"></script>
+<script src="analisis.js?v=c1231mapa"></script>
+<script src="forma.js?v=c1231mapa"></script>
+<script src="guia.js?v=c1231mapa"></script>
+<script src="cabeza.js?v=c1231mapa"></script>
+<script src="relieve.js?v=c1231mapa"></script>
+<script src="noche.js?v=c1231mapa"></script>
+<script src="app.js?v=c1231mapa"></script>
 </body>
 </html>

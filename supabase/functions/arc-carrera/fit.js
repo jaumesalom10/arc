@@ -1,5 +1,5 @@
 // Arc: lee el archivo original de una carrera (.fit de Garmin, dentro de un .zip) y lo resume kilómetro a kilómetro.
-// Del archivo solo se usan tiempo, distancia, pulso y altura. La posición GPS no se lee ni se guarda.
+// Para el resumen solo se usan tiempo, distancia, pulso y altura. La posición se lee aparte, al abrir una carrera (ruta.js).
 const dv = b => new DataView(b.buffer, b.byteOffset, b.byteLength);
 
 /* ---------- .zip con un solo .fit: se busca en el índice del final ---------- */
@@ -18,7 +18,7 @@ export async function unzip(b) {
 
 /* ---------- .fit: solo los registros por segundo (mensaje 20) ---------- */
 const F = {253: 't', 3: 'hr', 5: 'd', 2: 'a', 78: 'a2'};
-export function leerFit(b) {
+export function leerFit(b, pos = false) {
   const v = dv(b), out = []; if (b.length < 14 || new TextDecoder().decode(b.subarray(8, 12)) !== '.FIT') throw new Error('fit');
   const num = (p, n, le) => { if (n === 1) { const x = v.getUint8(p); return x === 0xff ? null : x; } if (n === 2) { const x = v.getUint16(p, le); return x === 0xffff ? null : x; } if (n === 4) { const x = v.getUint32(p, le); return x === 0xffffffff ? null : x; } return null; };
   let p = b[0], last = null; const end = Math.min(b.length, p + v.getUint32(4, true)), def = {};
@@ -32,10 +32,10 @@ export function leerFit(b) {
       def[k] = {g, le, f, size}; continue;
     }
     const d = def[k]; if (!d) throw new Error('fit'); if (p + d.size > b.length) break;
-    const r = {}; for (const [n, o, s] of d.f) if (n === 253 || d.g === 20 && F[n]) r[F[n]] = num(p + o, s, d.le);
+    const r = {}; for (const [n, o, s] of d.f) if (n === 253 || d.g === 20 && F[n]) r[F[n]] = num(p + o, s, d.le); else if (pos && d.g === 20 && n < 2 && s === 4) { const x = v.getInt32(p + o, d.le); if (x !== 0x7fffffff) r[n ? 'lo' : 'la'] = x * 180 / 2 ** 31; }
     if (r.t == null && off != null && last != null) r.t = (last & ~31) + off + (off < (last & 31) ? 32 : 0);
     if (r.t != null) last = r.t;
-    if (d.g === 20 && r.t != null) { const a = r.a2 ?? r.a; out.push({t: r.t, hr: r.hr || null, d: r.d == null ? null : r.d / 100, a: a == null ? null : a / 5 - 500}); }
+    if (d.g === 20 && r.t != null) { const a = r.a2 ?? r.a; out.push({t: r.t, hr: r.hr || null, d: r.d == null ? null : r.d / 100, a: a == null ? null : a / 5 - 500, ...(r.la != null && r.lo != null ? {la: r.la, lo: r.lo} : {})}); }
     p += d.size;
   }
   return out;

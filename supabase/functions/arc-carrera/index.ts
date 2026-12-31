@@ -1,9 +1,11 @@
 // Arc: análisis de cada carrera, aparte de la función `arc` para no tocar avisos, calendario ni widgets.
 // Baja de Garmin el archivo original de las carreras nuevas, lo resume (fit.js) y lo guarda en a3:meta/ritmo.
 // También completa el pasado hasta 400 días, con VO2 máx y peso (historia.js), en a3:meta/historia.
+// Con {ruta: 'g123'} da el recorrido de una carrera y las calles de debajo, y lo guarda en arc_private, donde solo entra el servidor.
 // Comprueba ella misma quién llama: la app, con la sesión de la persona, o el reloj de la base de datos, con su secreto.
 import { createClient } from 'npm:@supabase/supabase-js@2.45.4';
 import { leerFit, resumir, unzip } from './fit.js';
+import { calles, trazado } from './ruta.js';
 import { add, leerActs, leerDias, leerPeso, leerVo } from './historia.js';
 
 const SITE = 'https://jaumesalom10.github.io', GARMIN = 'https://personal.connectapi.garmin.com';
@@ -58,16 +60,33 @@ async function leer(user: string) {
   return {nuevas, total: Object.keys(r).length, quedan: todo.length - nuevas, zonas: !!z, hist};
 }
 
+// Recorrido en metros desde su centro, sin coordenadas. Las calles las pide el servidor, así que el servicio de mapas no ve a la persona.
+async function ruta(user: string, id: string) {
+  const k = `ruta:${user}:${id}`, old = await priv(k); if (old?.m || old && Date.now() - old.at < 36e5) return old;
+  const [G, H] = [await meta(user, 'garmin'), await meta(user, 'historia')], a = [...(G?.acts || []), ...(H?.acts || [])].find((x: Any) => x.id === id && /Run|Walk|Hike|Ride/.test(x.k)); if (!a) return {error: 'carrera'};
+  const v = await priv('con:garmin:' + user); if (!v?.key) return {error: 'sin garmin'};
+  const q = await ask(GARMIN + '/download-service/files/activity/' + id.slice(1), {Authorization: 'Bearer ' + await pase(user, v), Accept: '*/*'}); if (!q.ok) { await q.body?.cancel(); throw new Error('archivo ' + q.status); }
+  const b = new Uint8Array(await q.arrayBuffer()); if (b.length > 1e7) throw new Error('grande');
+  const t = trazado(leerFit(b[0] === 0x50 && b[1] === 0x4b ? await unzip(b) : b, true)), n: Any = {p: t?.p || null, m: null, at: Date.now()};
+  // Sin mapa se enseña igual el recorrido, y se vuelve a intentar pasada una hora.
+  if (t) try { n.m = await calles(t); } catch (e) { console.warn('calles', e instanceof Error ? e.message : ''); }
+  else n.m = {};
+  await db.from('arc_private').upsert({id: k, v: n}); return n;
+}
+
 Deno.serve(async req => {
   try {
     if (req.method === 'OPTIONS') return new Response(null, {headers: cors});
     if (req.method !== 'POST') return json({error: 'método'}, 405);
-    const cron = req.headers.get('x-arc-cron');
+    const cron = req.headers.get('x-arc-cron'), id = String((await req.json().catch(() => null))?.ruta || ''), pide = /^g\d+$/.test(id);
     if (cron) {
       const s = (await priv('cron'))?.s; if (!s || s.length !== cron.length || s !== cron) return json({error: 'no'}, 401);
-      const {data} = await db.from('arc_private').select('id').like('id', 'con:garmin:%'), out = []; for (const w of data || []) out.push(await leer(String(w.id).slice(11)).catch(e => ({error: e?.message}))); return json(out);
+      const {data} = await db.from('arc_private').select('id').like('id', 'con:garmin:%'), out = [];
+      // Para el reloj, solo cuántos puntos hay: el recorrido no sale de aquí.
+      if (pide) { for (const w of data || []) { const x = await ruta(String(w.id).slice(11), id); out.push({puntos: x.p?.length || 0, calles: x.m?.c?.map((l: Any) => l.length) || null, error: x.error}); } return json(out); }
+      for (const w of data || []) out.push(await leer(String(w.id).slice(11)).catch(e => ({error: e?.message}))); return json(out);
     }
     const {data: {user}} = await db.auth.getUser((req.headers.get('authorization') || '').replace(/^Bearer /, '')); if (!user) return json({error: 'sesión'}, 401);
-    return json(await leer(user.id));
+    return json(await (pide ? ruta(user.id, id) : leer(user.id)));
   } catch (e) { console.error(e instanceof Error ? e.message : 'error'); return json({error: 'servidor'}, 500); }
 });

@@ -168,13 +168,6 @@ function viewPelis() {
 }
 // Escala Hooper: 1 es lo mejor y 7 lo peor en las cuatro.
 const HQ = [['s', 'Calidad del sueño', 'dormí muy bien', 'dormí fatal'], ['f', 'Fatiga', 'descansado', 'muy fatigado'], ['e', 'Estrés', 'tranquilo', 'muy estresado'], ['d', 'Dolor muscular', 'sin dolor', 'mucho dolor']], hooper = d => { const x = day(d).body; return x && HQ.every(([k]) => x[k]) ? HQ.reduce((a, [k]) => a + x[k], 0) : null; };
-function restCard() {
-  const t = today(), w = S.meta.garmin || S.meta.intervals; if (!w) return window.ARC_WEB ? card('Descanso', 'sin conectar', '<p class="mut">Conecta Zepp o Garmin y el sueño, la variabilidad y el pulso en reposo se rellenarán solos.</p><button class="btn" data-a="tab" data-v="conectores">Conectar</button>') : '';
-  const d = [t, add(t, -1)].find(x => rest(x).h || rest(x).fc) || t, r = rest(d), av = k => { const l = Array.from({length: 28}, (_, i) => rest(add(d, -i - 1))[k]).filter(x => x != null); return l.length >= 7 ? l.reduce((a, x) => a + x, 0) / l.length : null; };
-  const it = (k, n, v) => { if (r[k] == null) return ''; const m = av(k); return `<div><b>${v}</b><span>${n}${m ? `, tu media ${k === 'h' ? hm(m) : num(m, 0)}` : ''}</span></div>`; };
-  const l = it('h', 'de sueño', r.h && hm(r.h)) + (r.n ? `<div><b>${r.n}</b><span>nota del sueño, de 100</span></div>` : '') + it('vfc', 'ms de variabilidad', r.vfc) + it('fc', 'ppm en reposo', r.fc) + it('bb', 'Body Battery máximo', r.bb) + (r.prof ? `<div><b>${hm(r.prof)}</b><span>de sueño profundo</span></div>` : '');
-  return card('Descanso', [d === t ? 'esta noche' : 'ayer', r.src].filter(Boolean).join(', '), l ? `<div class="facts">${l}</div>` : '<p class="mut">Todavía no hay datos de esta noche. Abre la app de tu reloj para que se sincronice.</p>');
-}
 // Día que se registra en Cuerpo: hoy por defecto; con las flechas, días anteriores. El día cambia a medianoche.
 const cday = () => S.cday && S.cday < today() ? S.cday : today();
 // Sueño acumulado: las últimas 7 noches, contra 7 horas por noche y contra las 7 anteriores.
@@ -189,6 +182,7 @@ function viewCuerpo() {
   ${cabCard(t)}
   ${card('Molestias', '', molBox(t))}
   ${restCard()}
+  ${cafCard()}
   ${card('Sueño', rest(t).src ? `según ${rest(t).src}` : '', `${h ? sleepArc(t) : ''}${h ? '' : '<p class="mut">Sin datos de esta noche. Entran solos cuando el reloj sincroniza.</p>'}${semSueno(t)}${S14.some(Boolean) ? `<div class="vb" style="height:130px">${S14.map((x, i) => `<div class="${i === 13 ? 'n' : ''}">${x ? `<em>${num(x)}</em>` : ''}<i style="height:${x / 11 * 84}px;${x ? '' : 'visibility:hidden'}"></i><span>${DS[dow(add(t, i - 13))][0]}</span></div>`).join('')}</div>` : ''}`)}</div>${extra('cuerpo')}`;
 }
 // Indicador, mínimo semanal y si esta semana se ha cumplido. Las 8 últimas semanas, en puntos: lleno cumplida, rojo por debajo.
