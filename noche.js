@@ -1,5 +1,5 @@
 'use strict';
-/* ---------- Constantes de la noche frente a tu normal y cafeína al acostarte (página Cuerpo). Y hora de despertar (Cuerpo y Objetivos) ---------- */
+/* ---------- Constantes de la noche frente a tu normal y cafeína al acostarte (página Cuerpo). Y hora de despertar (Contadores) ---------- */
 
 /* La noche suelta contra 8 de cada 10 noches del último año, sin contar el último mes. «Tu estado», en Entrenos, mira la media de 7. */
 const CONST = [['vfc', 'Variabilidad', v => `${num(v, 0)} ms`, 1], ['fc', 'Pulso en reposo', v => `${num(v, 0)} ppm`, -1], ['h', 'Sueño', hm, 1], ['n', 'Nota del sueño', v => num(v, 0), 1], ['bb', 'Body Battery máximo', v => num(v, 0), 1]];
@@ -70,6 +70,5 @@ function despBox(g, m, Y) {
   <div class="dsy" role="img" aria-label="${n} días conseguidos en ${Y}">${M.map(x => `<div><span>${x.ml.slice(0, 3)}</span>${x.l.map(({d, x: z}) => `<i class="${z?.r || ''} ${d === t ? 't' : ''}" ${z ? `data-a="info" title="${esc(despTxt(z, d))}"` : ''}></i>`).join('')}<b>${x.v ? x.si : ''}</b></div>`).join('')}</div>
   <div class="dsl"><span><i class="si"></i>en tu franja</span><span><i class="antes"></i>antes</span><span><i class="tarde"></i>después</span></div></div>`;
 }
-const despCard = () => { const g = despMeta(), c = cday(); return g ? card('Despertar', despDe(g, c).up ? `${c === today() ? 'hoy' : 'ese día'} a las ${despDe(g, c).up.replace(/^0/, '')}` : '', despBox(g, mon(c), yearNow())) : ''; };
 // Un toque le da la vuelta; otro vuelve a lo que diga el reloj.
 NOCACT.desp = d => { const g = despMeta(); if (!g) return; const x = despDe(g, d); save('days/' + d, {desp: x.man ? null : x.r !== 'si'}); refresh(true); toast(despTxt(despDe(g, d), d)); };

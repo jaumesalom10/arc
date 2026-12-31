@@ -19,7 +19,7 @@ function ultimo(g) {
   deMeta(g.id).forEach(x => { if (x.done) L.push(x.doneOn || x.date); for (const d in x.on || {}) if (x.on[d]) L.push(d); });
   (g.steps || []).forEach(s => { if (s.ok && s.on) L.push(s.on); });
   for (const m in g.wk || {}) if (g.wk[m] === true) L.push(add(m, 6) < t ? add(m, 6) : t);
-  for (const d in S.days) { const x = S.days[d]; if (x.fo?.[g.id] || (/ingles/.test(A) && x.h?.ingles) || (/estudios/.test(A) && x.h?.tfg)) L.push(d); }
+  for (const d in S.days) { const x = S.days[d]; if (x.fo?.[g.id] || (g.art && x.inv) || (/ingles/.test(A) && x.h?.ingles) || (/estudios/.test(A) && x.h?.tfg)) L.push(d); }
   if (/salud|deporte/.test(A)) L.push(acts().find(cuenta)?.t.slice(0, 10));
   if (/lectura/.test(A)) L.push(...(S.ra?.sessions || []).map(s => s.date), films('vista')[0]?.d);
   return L.filter(d => d && d <= t).sort().at(-1) || null;
@@ -43,6 +43,7 @@ function metaTareas(g) {
 const primero = (s, n) => +(String(s || '').match(/\d+/) || [n])[0] || n;
 function minAuto(g, m) {
   const A = areaDe(g), ds = [0, 1, 2, 3, 4, 5, 6].map(i => add(m, i)), dh = k => ds.filter(d => day(d).h?.[k]).length;
+  if (g.art) return {n: invSem(m), k: primero(g.min, 1), u: 'artículos'};
   if (/salud|deporte/.test(A)) return {n: entrenosDe(m).length, k: primero(g.min, 2), u: 'entrenos'};
   if (/lectura/.test(A) && (S.ra || ds.some(d => day(d).read))) { const p = primero(g.min, 10); return {n: ds.filter(d => pagesOn(d) >= p).length, k: 7, u: `días con ${p} páginas`}; }
   if (/ingles/.test(A)) return {n: dh('ingles'), k: primero(g.min, 3), u: 'sesiones'};
@@ -57,7 +58,7 @@ function autoMarca() {
   weekly().forEach(g => [mon(t), add(mon(t), -7)].forEach(m => { if (g.wk?.[m] == null && minOk(g, m)) save('goals/' + g.id, {wk: {[m]: true}}); }));
   const tc = toques(); for (let i = 0; i < 7; i++) { const d = add(t, -i); if (tc(d)) { if (!(S.meta.pulso?.d >= d)) save('meta/pulso', {d}); break; } }
 }
-const minLinea = (g, m) => { const a = minAuto(g, m); return a ? `<p class="mut sm">Llevas ${num(a.n, 0)} de ${a.k} ${a.u}. ${a.n >= a.k ? 'Marcado solo.' : 'Se marca solo al llegar.'}</p>` : ''; };
+const minLinea = (g, m) => { const a = minAuto(g, m); return a ? `<p class="mut sm">Llevas ${num(a.n)} de ${a.k} ${a.u}. ${a.n >= a.k ? 'Marcado solo.' : 'Se marca solo al llegar.'}</p>` : ''; };
 /** Al acabar un bloque de Modo foco: suma los minutos a su objetivo y marca inglés o TFG. */
 function sumaFoco(f) {
   const d = today(), g = metaDe(S.tasks[f.id] || {text: f.t}), x = {focus: (day(d).focus || 0) + f.min};

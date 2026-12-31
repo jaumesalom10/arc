@@ -28,7 +28,7 @@ function hoyTile() {
 }
 
 /* Constancia: un punto por entrenar, otro por cerrar tareas y otro por leer, foco o hábitos. */
-function dayScore() { const done = {}; Object.values(S.tasks).forEach(t => { if (t.doneOn) done[t.doneOn] = 1; else if (t.done && t.date) done[t.date] = 1; for (const d in t.on || {}) if (t.on[d]) done[d] = 1; }); const tr = {}; acts().forEach(a => { if (cuenta(a)) tr[a.t.slice(0, 10)] = 1; }); return d => { const x = [tr[d] && 'entreno', done[d] && 'tareas', (pagesOn(d) || day(d).focus || Object.values(day(d).h || {}).some(Boolean)) && 'lectura, foco o hábitos'].filter(Boolean); return x; }; }
+function dayScore() { const done = {}; Object.values(S.tasks).forEach(t => { if (t.doneOn) done[t.doneOn] = 1; else if (t.done && t.date) done[t.date] = 1; for (const d in t.on || {}) if (t.on[d]) done[d] = 1; }); const tr = {}; acts().forEach(a => { if (cuenta(a)) tr[a.t.slice(0, 10)] = 1; }); return d => { const x = [tr[d] && 'entreno', done[d] && 'tareas', (pagesOn(d) || day(d).focus || day(d).inv || Object.values(day(d).h || {}).some(Boolean)) && 'lectura, foco o hábitos'].filter(Boolean); return x; }; }
 function steadyTile() {
   const t = today(), W = innerWidth < 700 ? 18 : 26, sc = dayScore(), m0 = add(mon(t), -7 * (W - 1)), c = [], n = Array.from({length: 28}, (_, i) => sc(add(t, -i)).length > 0).filter(Boolean).length;
   for (let i = 0; i < W * 7; i++) { const d = add(m0, i), x = d <= t ? sc(d) : []; c.push(`<i class="${d > t ? 'fu' : 'l' + x.length} ${d === t ? 't' : ''}" ${d <= t ? `data-a="info" title="${cap(DL[dow(d)])} ${fd(d)}: ${x.join(', ') || 'sin actividad'}"` : ''}></i>`); }

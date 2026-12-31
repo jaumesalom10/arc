@@ -1,0 +1,54 @@
+'use strict';
+/* ---------- Contadores: cómo van la semana y el año (pestaña dentro de Objetivos). Cada uno sale de su objetivo:
+   despertar (desp, en noche.js), entrenos («45 de 52 semanas con 3 o más entrenos») y lectura corta con mínimo semanal (art: true).
+   days.<d>.inv = artículos leídos ese día, de medio en medio ---------- */
+const invDe = d => +day(d).inv || 0;
+const artMeta = () => goals().find(g => g.art && !g.done);
+const invSem = m => [0, 1, 2, 3, 4, 5, 6].reduce((a, i) => a + invDe(add(m, i)), 0);
+const invTxt = n => (n % 1 ? (n > 1 ? Math.floor(n) : '') + '½' : String(n));
+const ART = n => `${invTxt(n)} ${n > 1 ? 'artículos' : 'artículo'}`;
+const entMeta = () => { for (const g of goals()) { const q = !g.done && (g.ind || '').match(/(\d+) de (\d+) semanas con (\d+) o más entrenos/i); if (q) return {id: g.id, meta: +q[1], tot: +q[2], n: +q[3]}; } return null; };
+// Las semanas del año son las que acaban dentro de él, igual que en el indicador de entrenos.
+function semAno(Y, f, k) {
+  const t = today(), L = []; for (let m = mon(Y + '-01-01'); m <= Y + '-12-31'; m = add(m, 7)) if (add(m, 6).startsWith(String(Y))) L.push({m, v: m > t ? null : f(m)});
+  return {L, ok: L.filter(x => x.v != null && x.v >= k).length, tot: L.length, van: L.filter(x => x.v != null && (add(x.m, 6) < t || x.v >= k)).length};
+}
+const semCeldas = (A, k, txt, l) => `<div class="cty" role="img" aria-label="${esc(l)}">${A.L.map(({m, v}) => `<i class="${v == null ? 'fu' : v >= k ? 'si' : v > 0 ? 'me' : ''} ${m === mon(today()) ? 't' : ''}" ${v == null ? '' : `data-a="info" title="${esc(`Semana del ${fd(m)}: ${txt(v)}`)}"`}></i>`).join('')}</div>`;
+const contDias = (m, f) => `<div class="dsw">${[0, 1, 2, 3, 4, 5, 6].map(i => { const d = add(m, i), fu = d > today(), x = f(d, fu); return `<${x.a && !fu ? `button data-a="${x.a}" data-v="${d}"` : 'span'} class="${x.c || ''} ${d === today() ? 't' : ''} ${fu ? 'fu' : ''}" aria-label="${esc(`${cap(DL[i])} ${fd(d)}: ${x.l}`)}"><span>${DS[i][0]}</span><i></i><small>${x.s || '–'}</small></${x.a && !fu ? 'button' : 'span'}>`; }).join('')}</div>`;
+function viewCont() {
+  const t = today(), Y = yearNow(), m = S.week || mon(t), hoy = m === mon(t), ds = [0, 1, 2, 3, 4, 5, 6].map(i => add(m, i)), F = [], C = [], D0 = despMeta(), E = entMeta(), R = artMeta();
+  if (D0) {
+    const s = ds.filter(d => d <= t && despDe(D0, d).r === 'si').length;
+    F.push(['cuerpo', 'Despertar', s, 'días', despN(D0, Y), 'días']);
+    C.push(['cuerpo', card('Despertar', `${D0.desp.map(x => x.replace(/^0/, '')).join(' a ')}`, despBox(D0, m, Y))]);
+  }
+  if (E) {
+    const dia = d => actsOn(d).filter(cuenta), n = entrenosDe(m).length, A = semAno(Y, x => entrenosDe(x).length, E.n);
+    F.push(['entrenos', 'Entrenos', `${n} de ${E.n}`, '', A.ok, `de ${E.meta} semanas`]);
+    C.push(['entrenos', card('Entrenos', `mínimo ${E.n} por semana`, `<div class="k0">${n} de ${E.n} <small>${n >= E.n ? 'conseguido' : hoy ? `te ${E.n - n === 1 ? 'falta 1' : `faltan ${E.n - n}`} esta semana` : 'esa semana'}</small></div>
+    ${contDias(m, (d, fu) => { const l = fu ? [] : dia(d); return {c: l.length ? 'si' : '', s: l.length > 1 ? '×' + l.length : l.length ? '✓' : '', l: l.map(a => a.n).join(', ') || 'sin entreno'}; })}
+    <p class="mut sm">Se cuentan solos, de Garmin y Strava. La maratón contará como uno más.</p>
+    <p class="sm"><b>${A.ok}</b> ${A.ok === 1 ? 'semana conseguida' : 'semanas conseguidas'} en ${Y}. Tu objetivo son ${E.meta} de ${E.tot}.</p>${semCeldas(A, E.n, v => plural(v, 'entreno', 'entrenos'), `${A.ok} semanas con ${E.n} entrenos o más en ${Y}`)}`)]);
+  }
+  if (R) {
+    const k = primero(R.min, 1), n = invSem(m), A = semAno(Y, invSem, k), tot = Object.keys(S.days).filter(d => d.startsWith(String(Y))).reduce((a, d) => a + invDe(d), 0);
+    F.push(['inversiones', 'Leer de inversión', `${invTxt(n)} de ${k}`, '', invTxt(tot), tot > 1 ? 'artículos' : 'artículo']);
+    C.push(['inversiones', card('Leer de inversión', `mínimo ${k} por semana`, `<div class="k0">${invTxt(n)} de ${k} <small>${n >= k ? 'conseguido' : hoy ? 'esta semana' : 'esa semana'}</small></div>
+    ${contDias(m, (d, fu) => { const v = fu ? 0 : invDe(d); return {a: 'invd', c: v >= 1 ? 'si' : v ? 'me' : '', s: v ? invTxt(v) : '', l: v ? ART(v) : 'nada apuntado'}; })}
+    ${hoy ? '<div class="row"><button class="btn p" data-a="inv" data-v="0.5">Medio artículo hoy</button><button class="btn" data-a="inv" data-v="1">Uno entero</button></div>' : ''}<p class="mut sm">Toca un día para cambiarlo: medio, uno, dos o nada.</p>
+    <p class="sm"><b>${ART(tot)}</b> en ${Y}, y ${A.ok} ${A.ok === 1 ? 'semana' : 'semanas'} con el mínimo.</p>${semCeldas(A, k, v => v ? ART(v) : 'nada', `${A.ok} semanas con el mínimo en ${Y}`)}<div class="row"><button class="btn" data-a="goal" data-v="${R.id}">Cambiar el mínimo</button></div>`)]);
+  }
+  if (!F.length) return '<p class="mut">Todavía no hay contadores.</p>';
+  return `<div class="row sp nw"><h2>${hoy ? 'Esta semana' : `Semana del ${fd(m)}`}</h2><div class="row nw"><button class="btn" data-a="week" data-v="-7" aria-label="Semana anterior">←</button>${hoy ? '' : '<button class="btn" data-a="week" data-v="7" aria-label="Semana siguiente">→</button>'}</div></div>
+  <section class="card ctt"><div class="cth"><span></span><span>${hoy ? 'Semana' : fd(m)}</span><span>${Y}</span></div>${F.map(([c, n, a, au, y, yu]) => `<div data-t="${c}"><b>${n}</b><span><strong>${a}</strong> ${au}</span><span><strong>${y}</strong> ${yu}</span></div>`).join('')}</section>
+  <div class="two">${[...C.slice(D0 ? 1 : 0), ...C.slice(0, D0 ? 1 : 0)].map(([c, h]) => `<div class="ctc" data-t="${c}">${h}</div>`).join('')}</div>`;
+}
+const contTabs = () => entMeta() || despMeta() || artMeta() ? `<div class="chips et" role="group" aria-label="Partes de Objetivos">${[['', 'Objetivos'], ['cont', 'Contadores']].map(([k, n]) => `<button class="chip" data-a="ob" data-v="${k}" aria-pressed="${(S.ob || '') === k}">${n}</button>`).join('')}</div>` : '';
+const contIr = g => g.desp || g.art ? '<div class="row"><button class="btn" data-a="ob" data-v="cont">Ver contador</button></div>' : '';
+const contMini = (g, Y) => g.desp ? `<p class="sm"><b>${plural(despN(g, Y), 'día', 'días')}</b> en ${Y}. Se marca solo con la hora del Garmin.</p>${contIr(g)}` : g.art ? contIr(g) : '';
+const invPon = (d, v) => { save('days/' + d, {inv: v || null}); refresh(true); toast(`${d === today() ? 'Hoy' : cap(DL[dow(d)]) + ' ' + fd(d)}: ${v ? ART(v) : 'nada'}`); };
+const CONTACT = {
+  ob: v => { S.ob = v; refresh(true); scrollTo(0, 0); },
+  inv: v => invPon(today(), invDe(today()) + +v),
+  invd: d => { const v = invDe(d), l = [0, .5, 1, 2]; invPon(d, l[(l.indexOf(v) + 1) % 4]); }
+};

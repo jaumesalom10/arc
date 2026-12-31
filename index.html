@@ -236,6 +236,9 @@ summary{cursor:pointer;min-height:44px;display:flex;align-items:center;color:var
 .dsp{display:grid;gap:10px}.dsw{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:4px}.dsw button{display:grid;justify-items:center;gap:6px;padding:8px 0;min-height:76px;border-radius:10px;font-size:14px;color:var(--mut)}.dsw .t{background:var(--s2);color:var(--ink)}.dsw i{width:22px;height:22px;border-radius:50%;border:1.5px solid var(--stone)}.dsw button:disabled{opacity:.4}.dsw small{font-size:13px;font-variant-numeric:tabular-nums}
 .dsp i.si{background:var(--k-cue);border-color:var(--k-cue)}.dsp i.antes{background:color-mix(in srgb,var(--k-ent) 60%,var(--s1))}.dsp i.tarde,.dsp i.no{background:var(--stone)}.dsw .si i{background:var(--k-cue);border-color:var(--k-cue)}.dsw .antes i{border-color:var(--k-ent)}
 .dsy{display:grid;gap:3px}.dsy div{display:grid;grid-template-columns:30px repeat(31,minmax(0,1fr)) 22px;gap:2px;align-items:center}.dsy span,.dsy b{font-size:13px;color:var(--mut);grid-column:1}.dsy b{grid-column:33;text-align:right;color:var(--ink)}.dsy i{height:14px;border-radius:2px;background:var(--line)}.dsy .t{outline:1.5px solid var(--ink)}.dsl{display:flex;flex-wrap:wrap;gap:6px 14px;font-size:13px;color:var(--mut)}.dsl span{display:flex;align-items:center;gap:6px}.dsl i{width:11px;height:11px;border-radius:2px}
+.dsw>span{display:grid;justify-items:center;gap:6px;padding:8px 0;min-height:76px;border-radius:10px;font-size:14px;color:var(--mut)}.dsw>.fu{opacity:.4}.ctc{--c:var(--k-cue);display:grid}.ctc[data-t=entrenos]{--c:var(--k-ent)}.ctc[data-t=inversiones]{--c:var(--k-din)}.ctc .dsw .si i,.cty .si{background:var(--c);border-color:var(--c)}.ctc .dsw .me i{background:linear-gradient(90deg,var(--c) 50%,transparent 50%);border-color:var(--c)}
+.cty{display:grid;grid-template-columns:repeat(26,minmax(0,1fr));gap:3px}.cty i{height:16px;border-radius:3px;background:var(--stone)}.cty .fu{background:var(--line)}.cty .me{background:color-mix(in srgb,var(--c) 42%,var(--s1))}.cty .t{outline:1.5px solid var(--ink)}
+.ctt{gap:0;margin:14px 0 18px}.ctt>div{display:grid;grid-template-columns:minmax(0,1.2fr) minmax(0,1fr) minmax(0,1.1fr);gap:10px;align-items:baseline;padding:12px 0;border-top:1px solid var(--line)}.ctt>div:first-child{border:0;padding:0 0 8px}.ctt span{font-size:14px;color:var(--mut)}.ctt strong{font-size:21px;color:var(--ink);font-variant-numeric:tabular-nums}
 </style>
 <main><p id="note" hidden></p><div id="view"><p class="mut">Cargando tus datos…</p></div></main>
 </div>
@@ -243,25 +246,26 @@ summary{cursor:pointer;min-height:44px;display:flex;align-items:center;color:var
 <div id="sheet" hidden><div role="dialog" aria-modal="true" id="panel"></div></div>
 <div id="focus" role="dialog" aria-modal="true" aria-label="Modo foco" hidden></div>
 <div id="toast" role="status" hidden></div>
-<script src="config.js?v=c1231despertar"></script>
+<script src="config.js?v=c1231contadores"></script>
 <script src="vendor/supabase-2.45.4.js"></script>
-<script src="nube.js?v=c1231despertar"></script>
-<script src="consejo.js?v=c1231despertar"></script>
-<script src="core.js?v=c1231despertar"></script>
-<script src="pages.js?v=c1231despertar"></script>
-<script src="panel.js?v=c1231despertar"></script>
-<script src="graf.js?v=c1231despertar"></script>
-<script src="frase.js?v=c1231despertar"></script>
-<script src="cartera.js?v=c1231despertar"></script>
-<script src="entreno.js?v=c1231despertar"></script>
-<script src="plan.js?v=c1231despertar"></script>
-<script src="kms.js?v=c1231despertar"></script>
-<script src="analisis.js?v=c1231despertar"></script>
-<script src="forma.js?v=c1231despertar"></script>
-<script src="guia.js?v=c1231despertar"></script>
-<script src="cabeza.js?v=c1231despertar"></script>
-<script src="relieve.js?v=c1231despertar"></script>
-<script src="noche.js?v=c1231despertar"></script>
-<script src="app.js?v=c1231despertar"></script>
+<script src="nube.js?v=c1231contadores"></script>
+<script src="consejo.js?v=c1231contadores"></script>
+<script src="core.js?v=c1231contadores"></script>
+<script src="pages.js?v=c1231contadores"></script>
+<script src="panel.js?v=c1231contadores"></script>
+<script src="graf.js?v=c1231contadores"></script>
+<script src="frase.js?v=c1231contadores"></script>
+<script src="cartera.js?v=c1231contadores"></script>
+<script src="entreno.js?v=c1231contadores"></script>
+<script src="plan.js?v=c1231contadores"></script>
+<script src="kms.js?v=c1231contadores"></script>
+<script src="analisis.js?v=c1231contadores"></script>
+<script src="forma.js?v=c1231contadores"></script>
+<script src="guia.js?v=c1231contadores"></script>
+<script src="cabeza.js?v=c1231contadores"></script>
+<script src="relieve.js?v=c1231contadores"></script>
+<script src="noche.js?v=c1231contadores"></script>
+<script src="contadores.js?v=c1231contadores"></script>
+<script src="app.js?v=c1231contadores"></script>
 </body>
 </html>

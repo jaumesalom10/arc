@@ -182,7 +182,6 @@ function viewCuerpo() {
   ${cabCard(t)}
   ${card('Molestias', '', molBox(t))}
   ${restCard()}
-  ${despCard()}
   ${cafCard()}
   ${card('Sueño', rest(t).src ? `según ${rest(t).src}` : '', `${h ? sleepArc(t) : ''}${h ? '' : '<p class="mut">Sin datos de esta noche. Entran solos cuando el reloj sincroniza.</p>'}${semSueno(t)}${S14.some(Boolean) ? `<div class="vb" style="height:130px">${S14.map((x, i) => `<div class="${i === 13 ? 'n' : ''}">${x ? `<em>${num(x)}</em>` : ''}<i style="height:${x / 11 * 84}px;${x ? '' : 'visibility:hidden'}"></i><span>${DS[dow(add(t, i - 13))][0]}</span></div>`).join('')}</div>` : ''}`)}</div>${extra('cuerpo')}`;
 }
@@ -191,7 +190,7 @@ function viewCuerpo() {
 const yearCount = (k, Y) => { Y = String(Y); if (k === 'libros') return books('leido').filter(b => String(b.d || '').startsWith(Y)).length; const tot = lbTot(); return Math.max(tot?.y === +Y ? tot.ny : 0, films('vista').filter(f => f.d?.startsWith(Y)).length); };
 const autoBox = (g, Y) => (g.auto || []).map(([k, goal, n]) => { const x = yearCount(k, Y); return `<div class="st" style="gap:4px"><div class="row sp nw"><span class="sm"><b>${x}</b> de ${goal} ${n} en ${Y}</span><button class="lk sm" data-a="tab" data-v="${k === 'libros' ? 'lectura' : 'peliculas'}">Ver</button></div>${barraR(x, goal, Y)}<p class="sm">${ritmo(x, goal, Y, k === 'libros' ? ['libro', 'libros'] : ['peli', 'pelis'])}</p></div>`; }).join('');
 function minBox(g, m, t, Y) {
-  const au = autoBox(g, Y) + semBox(g, Y) + despBox(g, m, Y); if (!g.min && !g.ind) return au;
+  const au = autoBox(g, Y) + semBox(g, Y) + contMini(g, Y); if (!g.min && !g.ind) return au;
   const v = g.wk?.[m], w = [7,6,5,4,3,2,1,0].map(i => add(m, -7 * i)), n = wkOk(g, Y);
   return `${au}${g.ind ? `<p class="sm"><b>Indicador:</b> ${esc(g.ind)}</p>` : ''}${g.min ? `<p class="sm"><b>Mínimo semanal:</b> ${esc(g.min)}</p>${minLinea(g, m)}
   <div class="row nw"><span class="tx sm">${m === mon(t) ? 'Esta semana' : `Semana del ${fd(m)}`}</span><button class="chip" data-a="gwk" data-v="${g.id}|${m}|1" aria-pressed="${v === true}">Cumplido</button><button class="chip" data-a="gwk" data-v="${g.id}|${m}|0" aria-pressed="${v === false}">Por debajo</button></div>
@@ -202,11 +201,11 @@ function viewObj() {
   const t = today(), Y = t < '2027-01-01' ? 2027 : +t.slice(0, 4), G = goals(), hs = habits(), m = S.week || mon(t);
   const ds = [0,1,2,3,4,5,6].map(i => add(m, i)), sl = ds.map(slept).filter(Boolean), foc = ds.reduce((a, d) => a + (day(d).focus || 0), 0), yw = yearWeeks(Y);
   return head(t < Y + '-01-01' ? `${Y} empieza ${days(diff(Y + '-01-01', t))}` : `Quedan ${diff(Y + '-12-31', t)} días de ${Y}`, 'Los objetivos los hablamos en el chat y yo los dejo aquí. También puedes añadirlos tú.', '<button class="btn p" data-a="goal" data-v="">Añadir</button>')
-  + `${mapa()}${yw.html}<p class="mut sm" style="margin-top:12px">Cada cuadro es una semana: más clara cuantos más objetivos cumplen el mínimo. El punto marca una fecha límite. Toca una para ver el detalle.</p>
+  + contTabs() + (S.ob === 'cont' ? viewCont() : `${mapa()}${yw.html}<p class="mut sm" style="margin-top:12px">Cada cuadro es una semana: más clara cuantos más objetivos cumplen el mínimo. El punto marca una fecha límite. Toca una para ver el detalle.</p>
   ${quietos()}${G.length ? `<div class="two" style="margin-top:30px">${G.map(g => { const k = g.steps.filter(s => s.ok).length; return card(esc(g.name), g.done ? 'conseguido' : g.amb ? esc(g.amb) : g.due ? days(diff(g.due, t)) : '', `${g.steps.length ? `<div class="row nw">${goalRing(g)}<span class="mut sm">${k} de ${g.steps.length} pasos${g.due ? `, vence el ${fd(g.due)}` : ''}</span></div>` : ''}${minBox(g, m, t, Y)}${caminoMini(g)}${g.done ? '' : metaTareas(g)}${g.steps.length ? `<ul class="li">${g.steps.map((s, i) => `<li class="${s.ok ? 'done' : ''}">${ck('step', g.id + '|' + i, s.ok, s.t)}<span class="tx">${esc(s.t)}${s.due ? `<small>${fd(s.due)}</small>` : ''}</span><button class="x" data-a="xstep" data-v="${g.id}|${i}" aria-label="Quitar paso">×</button></li>`).join('')}</ul>` : ''}${addRow('ns-' + g.id, 'Siguiente paso, con fecha si quieres', 'nstep', g.id)}<div class="row"><button class="btn" data-a="task" data-v="new|${t}||${g.id}">Añadir tarea</button><button class="btn" data-a="goal" data-v="${g.id}">Editar</button></div>`); }).join('')}</div>` : ''}
   <section class="sec"><div class="row sp"><h2>${m === mon(t) ? 'Revisión de esta semana' : `Semana del ${fd(m)}`}</h2><div class="row"><button class="btn" data-a="week" data-v="-7" aria-label="Semana anterior">←</button>${m === mon(t) ? '' : '<button class="btn" data-a="week" data-v="7" aria-label="Semana siguiente">→</button>'}</div></div>
   <div class="facts">${weekly().length ? `<div><b>${weekly().filter(g => g.wk?.[m] === true).length} de ${weekly().length}</b><span>objetivos con el mínimo</span></div>` : ''}<div><b>${hs.filter(h => inWeek(h, m) >= h.n).length} de ${hs.length}</b><span>hábitos cumplidos</span></div><div><b>${num(kmWeek(m))}</b><span>km corridos</span></div><div><b>${foc >= 60 ? hm(foc / 60) : foc + ' min'}</b><span>en modo foco</span></div><div><b>${ds.reduce((a, d) => a + pagesOn(d), 0)}</b><span>páginas leídas</span></div><div><b>${Object.values(S.films).filter(f => f.st === 'vista' && f.d >= m && f.d <= add(m, 6)).length}</b><span>películas</span></div><div><b>${sl.length ? hm(sl.reduce((a, x) => a + x, 0) / sl.length) : '—'}</b><span>${sl.length ? 'de sueño de media' : 'sueño sin registrar'}</span></div></div>
-  ${prioCard(m)}</section>${extra('objetivos')}`;
+  ${prioCard(m)}</section>${extra('objetivos')}`);
 }
 
 /* ---------- Catálogo: la lluvia de ideas ---------- */
