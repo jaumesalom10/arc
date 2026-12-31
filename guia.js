@@ -12,8 +12,8 @@ function metaDe(t) {
   const x = llano(t.text || ''), p = PISTA.find(q => q[1].test(x)); return p && goals().find(g => !g.done && p[0].test(areaDe(g))) || null;
 }
 const deMeta = id => Object.entries(S.tasks).map(([k, t]) => ({id: k, ...t})).filter(t => metaDe(t)?.id === id);
-// El TFG solo cuenta de febrero a mayo; el dinero y el despertar tienen su propio camino.
-const parada = (g, d) => !!g.desp || /dinero/.test(areaDe(g)) || (/estudios/.test(areaDe(g)) && !(+d.slice(5, 7) >= 2 && +d.slice(5, 7) <= 5));
+// El TFG solo cuenta de febrero a mayo; el dinero, el despertar y lo mensual tienen su propio camino.
+const parada = (g, d) => !!g.desp || !!g.mes || /dinero/.test(areaDe(g)) || (/estudios/.test(areaDe(g)) && !(+d.slice(5, 7) >= 2 && +d.slice(5, 7) <= 5));
 function ultimo(g) {
   const t = today(), A = areaDe(g), L = [];
   deMeta(g.id).forEach(x => { if (x.done) L.push(x.doneOn || x.date); for (const d in x.on || {}) if (x.on[d]) L.push(d); });
