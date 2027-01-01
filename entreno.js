@@ -12,7 +12,7 @@ const plural = (n, a, b) => `${n} ${n === 1 ? a : b}`;
 const MUS = {pecho: 'Pecho', hombro: 'Hombro', trapecio: 'Trapecio', dorsal: 'Dorsal', biceps: 'Bíceps', triceps: 'Tríceps', ante: 'Antebrazo', abdomen: 'Abdomen', oblicuo: 'Oblicuos', lumbar: 'Lumbar', gluteo: 'Glúteo', cuadri: 'Cuádriceps', femoral: 'Femoral', gemelo: 'Gemelo'};
 const EJM = [
   [/upright row|shrug/, 'trapecio', 'hombro'], [/face pull|reverse fly|rear delt/, 'hombro', 'trapecio'], [/(lateral|front) raise/, 'hombro', ''], [/shoulder press|military press|overhead press|push press|arnold/, 'hombro', 'triceps'],
-  [/leg curl|hamstring curl|nordic/, 'femoral', ''], [/leg extension/, 'cuadri', ''], [/(leg|knee) raise/, 'abdomen', ''], [/calf raise/, 'gemelo', ''],
+  [/leg curl|hamstring curl|nordic/, 'femoral', ''], [/leg extension/, 'cuadri', ''], [/(leg|knee) (raise|lever|lift|lower)|flutter|scissor kick/, 'abdomen', ''], [/calf raise/, 'gemelo', ''],
   [/squat|leg press|lunge|step ?up|depth jump|box jump|split jack|wall sit/, 'cuadri', 'gluteo'], [/hip thrust|hip raise|glute|bridge|abduction/, 'gluteo', 'femoral'], [/romanian|stiff|straight leg|good morning/, 'femoral', 'gluteo lumbar'], [/deadlift|kettlebell swing/, 'gluteo', 'femoral lumbar'], [/hyperextension|back extension|superman/, 'lumbar', 'gluteo'],
   [/triceps|pressdown|skull|\bdips?\b|close grip bench/, 'triceps', ''], [/\brow\b|pull ?up|chin ?up|pull ?down|pullover/, 'dorsal', 'biceps'], [/bench press|chest press|push ?up|flye?\b/, 'pecho', 'triceps hombro'],
   [/wrist|farmer|reverse curl/, 'ante', ''], [/curl/, 'biceps', 'ante'], [/side plank|twist|oblique|chop/, 'oblicuo', 'abdomen'], [/plank|crunch|sit ?up|core|dead ?bug|v ?up|rollout|hollow/, 'abdomen', 'oblicuo']];
