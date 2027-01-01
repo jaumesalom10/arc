@@ -1,7 +1,7 @@
 /* ---------- «¿Qué veo hoy?»: cómo estás, cuánto tiempo y dos pelis, una ya vista y otra nueva ----------
-   El catálogo está en meta/cine.f: {t, o: título original, y, min, w: [1 ligera, 2 intermedia, 3 pesada, 4 motivadora; puede llevar varias], p: [plataformas], c: día en que se comprobó, v: ya vista, r: nota 0-10, bn: blanco y negro, m: 'AAAA-MM' si es el clásico de ese mes, q: de qué va}.
+   El catálogo está en meta/cine.f: {t, o: título original, y, min, w: [1 ligera, 2 intermedia, 3 pesada, 4 de bajón, 5 para llorar; puede llevar varias], p: [plataformas], c: día en que se comprobó, v: ya vista, r: nota 0-10, bn: blanco y negro, m: 'AAAA-MM' si es el clásico de ese mes, q: de qué va, g: ['con…', 'de…'] si sale o dirige alguien de sus favoritos, i: nota de IMDb, l: nota de Letterboxd sobre 5, nd: día de las notas}.
    Lo que entra por films() pasa solo a «ya vista». meta/cinevis.v guarda las que marcas a mano como vistas. */
-const VEOW = [[1, 'Ligera', 'No quiero pensar en nada'], [2, 'Intermedia', 'Algo con miga, sin esforzarme'], [3, 'Pesada', 'Estoy fino, aunque sea lenta o dura'], [4, 'De bajón', 'Una motivadora que me levante']];
+const VEOW = [[1, 'Ligera', 'No quiero pensar en nada'], [2, 'Intermedia', 'Algo con miga, sin esforzarme'], [3, 'Pesada', 'Estoy fino, aunque sea lenta o dura'], [4, 'De bajón', 'Una que me levante o me dé alegría'], [5, 'Quiero llorar', 'Nostalgia y el paso del tiempo']];
 // Tope de cada tramo en minutos, con cinco de margen.
 const VEOT = [[96, 'Hora y media'], [125, '2 h'], [155, '2 h y media'], [181, '3 h'], [9999, 'Más de 3 h']];
 const veoK = f => lbNorm(f.o || f.t) + (f.y || ''), veoDur = m => `${Math.floor(m / 60)} h${m % 60 ? ' ' + m % 60 + ' min' : ''}`;
@@ -10,12 +10,14 @@ function veoCat() {
   const M = S.meta.cinevis?.v || {}, V = {}; films('vista').forEach(f => { const k = lbNorm(f.t); (V[k] = V[k] || []).push(f); });
   return (S.meta.cine?.f || []).map(f => { const l = [...new Set([lbNorm(f.t), lbNorm(f.o || f.t)])].flatMap(k => V[k] || []).filter(x => !x.y || Math.abs(x.y - f.y) < 2).sort((a, b) => (b.d || '').localeCompare(a.d || '')), k = veoK(f); return {...f, k, man: !f.v && !l.length && !!M[k], vis: !!(f.v || l.length || M[k]), r: l.find(x => x.r)?.r || f.r, d: l[0]?.d}; });
 }
-/** Primero las que llenan el hueco, en un orden que cambia cada día; las de blanco y negro, detrás; luego las más cortas. */
+/** El tiempo es solo el que tienes libre: vale cualquiera que quepa. El orden cambia cada día, con algo de ventaja para sus favoritos y las de blanco y negro detrás. */
 function veoLista(w, i, vis) {
-  const t = today(), hi = VEOT[i][0], lo = i ? VEOT[i - 1][0] : 0, l = veoCat().filter(f => f.w.includes(w) && f.min <= hi && f.vis === vis && !(vis && f.d && diff(t, f.d) < 60)).map(f => ({...f, corta: f.min <= lo}));
-  return l.sort((a, b) => a.corta - b.corta || (a.corta ? b.min - a.min : !!a.bn - !!b.bn || veoHash(t + a.k) - veoHash(t + b.k)));
+  const t = today(), hi = VEOT[i][0], pos = f => veoHash(t + f.k) * (f.g ? .6 : 1);
+  return veoCat().filter(f => f.w.includes(w) && f.min <= hi && f.vis === vis && !(vis && f.d && diff(t, f.d) < 60)).sort((a, b) => !!a.bn - !!b.bn || pos(a) - pos(b));
 }
-const veoFila = (f, n) => `<section class="veo"><p class="mut sm">${n}</p>${f ? `<h3>${esc(f.t)}</h3><p class="sm"><b>${veoDur(f.min)}</b> · ${f.p.map(esc).join(', ')}</p><p>${esc(f.q || '')}</p><p class="mut sm">${[f.y, f.y < 1990 ? 'clásico' : '', f.bn ? 'en blanco y negro' : '', f.vis && f.r ? `le diste ${estre(f.r)}` : '', f.corta ? 'más corta que tu hueco' : ''].filter(Boolean).join(' · ')}</p><p class="mut sm">Plataforma comprobada el ${fd(f.c)}</p>${f.vis ? f.man ? `<button class="btn" data-a="veono" data-v="${f.k}">No la he visto</button>` : '' : `<button class="btn" data-a="veosi" data-v="${f.k}">Ya la he visto</button>`}` : '<p>No tengo ninguna así en la selección.</p>'}</section>`;
+const pieDe = f => `Plataforma comprobada el ${fd(f.c)}${f.nd && (f.i || f.l) ? f.nd === f.c ? ', igual que las notas' : `; notas del ${fd(f.nd)}` : ''}`;
+const notasDe = f => f.i || f.l ? `<p class="sm">${[f.i ? `IMDb <b>${num(f.i)}</b>` : '', f.l ? `Letterboxd <b>${num(f.l)}</b> de 5` : ''].filter(Boolean).join(' · ')}</p>` : '';
+const veoFila = (f, n) => `<section class="veo"><p class="mut sm">${n}</p>${f ? `<h3>${esc(f.t)}</h3><p class="sm"><b>${veoDur(f.min)}</b> · ${f.p.map(esc).join(', ')}</p>${notasDe(f)}<p>${esc(f.q || '')}</p><p class="mut sm">${[f.g ? cap(f.g.join(' y ')) : '', f.y, f.y < 1990 ? 'clásico' : '', f.bn ? 'en blanco y negro' : '', f.vis && f.r ? `le diste ${estre(f.r)}` : ''].filter(Boolean).join(' · ')}</p><p class="mut sm">${pieDe(f)}</p>${f.vis ? f.man ? `<button class="btn" data-a="veono" data-v="${f.k}">No la he visto</button>` : '' : `<button class="btn" data-a="veosi" data-v="${f.k}">Ya la he visto</button>`}` : '<p>No tengo ninguna así en la selección.</p>'}</section>`;
 function veoSheet() {
   const X = S.veo; if (!X) return; const pie = (b = '') => `<div class="row">${b}<button class="btn" data-a="close">Cerrar</button></div>`;
   if (!X.w) return sheet(`<h2>¿Cómo estás?</h2><div class="veoo">${VEOW.map(([k, n, s]) => `<button class="btn" data-a="veow" data-v="${k}"><b>${n}</b><small>${s}</small></button>`).join('')}</div>${pie()}`);
@@ -28,7 +30,7 @@ function clasico() {
   const M = today().slice(0, 7), l = veoCat().filter(f => f.y < 2000 && !f.bn && (!f.vis || f.d?.startsWith(M))), a = l.find(f => f.m === M) || l.find(f => f.vis && f.d && !f.v); if (a) return a;
   const q = l.filter(f => !f.vis && !(f.m > M)).sort((x, y) => x.y - y.y || x.k.localeCompare(y.k)); return q.length ? q[(+M.slice(0, 4) * 12 + +M.slice(5)) % q.length] : null;
 }
-const veoPico = (f, n) => `<section class="veo"><p class="mut sm">${n}</p><h3>${esc(f.t)} <small class="mut">${f.y}</small></h3>${f.vis ? `<p class="sm"><b class="up">Visto.</b>${f.r ? ` Le diste ${estre(f.r)}.` : ''}</p>` : `<p class="sm"><b>${veoDur(f.min)}</b> · ${f.p.map(esc).join(', ')}</p><p>${esc(f.q || '')}</p><p class="mut sm">Plataforma comprobada el ${fd(f.c)}</p>`}</section>`;
+const veoPico = (f, n) => `<section class="veo"><p class="mut sm">${n}</p><h3>${esc(f.t)} <small class="mut">${f.y}</small></h3>${f.vis ? `<p class="sm"><b class="up">Visto.</b>${f.r ? ` Le diste ${estre(f.r)}.` : ''}</p>` : `<p class="sm"><b>${veoDur(f.min)}</b> · ${f.p.map(esc).join(', ')}</p>${notasDe(f)}<p>${esc(f.q || '')}</p><p class="mut sm">${pieDe(f)}</p>`}</section>`;
 const clasBox = () => { const f = clasico(); return f ? veoPico(f, `Clásico de ${ML[+today().slice(5, 7) - 1]}`) : ''; };
 /** Su frase de cada peli, dicha de palabra y guardada desde fuera: meta/cinefrase.v = {título normalizado con lbNorm: frase}. */
 const fraseDe = f => { const x = S.meta.cinefrase?.v?.[lbNorm(f.t)] || f.note; return x ? `«${esc(x)}»` : ''; };
