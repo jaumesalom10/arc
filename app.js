@@ -266,7 +266,7 @@ async function lbFile(el) {
 let lt;
 const lbSet = x => save('meta/lbbase', {...(lbTot() || {n: 0, ny: 0, y: +today().slice(0, 4)}), ...x, ids: (S.meta.letterboxd?.f || []).map(f => f.id)});
 const CH = {ex: e => { S[e.dataset.v] = e.value; refresh(true); }, lbfile: lbFile, lbn: e => { const n = parseInt(e.value.replace(/\D/g, ''), 10); if (n >= 0) lbSet({[e.dataset.v]: n}); }, avh: e => e.value && save('meta/aviso', {h: e.value, on: true, tz: Intl.DateTimeFormat().resolvedOptions().timeZone}), src: e => save('meta/fuentes', {[e.dataset.v]: gid(e.value)}), pages: e => save('meta/settings', {read: Math.max(1, dec(e.value) || 20)}), bnote: e => bsave(e, {note: e.value}), bset: e => bsave(e, {n: dec(e.value) || 0}), bdate: e => bsave(e, {date: e.value})};
-Object.assign(ACT, GACT, CABACT, NOCACT, CONTACT); Object.assign(CH, GCH, CABCH, NOCCH);
+Object.assign(ACT, GACT, CABACT, NOCACT, CONTACT, VEOACT); Object.assign(CH, GCH, CABCH, NOCCH);
 document.addEventListener('input', e => { const x = e.target; if (x.matches('[data-k]')) S.draft[x.id] = x.value; if (x.matches('[data-live]')) { clearTimeout(lt); lt = setTimeout(() => { const p = x.selectionStart; refresh(true); $('#' + x.id)?.setSelectionRange(p, p); }, 180); } if (x.matches('textarea[data-c]')) { clearTimeout(lt); lt = setTimeout(() => CH[x.dataset.c](x), 600); } });
 document.addEventListener('change', e => { const x = e.target; if (x.dataset.c) { CH[x.dataset.c](x); dirty = true; } });
 document.addEventListener('focusout', () => setTimeout(() => { if (dirty && !typing()) refresh(); }, 120));
